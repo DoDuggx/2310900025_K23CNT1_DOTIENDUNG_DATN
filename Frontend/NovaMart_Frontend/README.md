@@ -28,6 +28,14 @@ npm run dev
 
 Mở địa chỉ Vite hiển thị trong terminal (mặc định `http://localhost:5173`).
 
+Trên Windows, kiểm tra `Get-Service MySQL80`. Từ thư mục `Backend/NovaMart_Backend`, chạy Backend bằng cấu hình DPAPI đã lưu.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-NovaMart.ps1
+```
+
+Trong một PowerShell khác tại thư mục Frontend, chạy `npm.cmd run dev -- --strictPort`. Với cấu hình mục 4, mở `http://localhost:5173/san-pham` sau khi Backend cổng 8080 đã sẵn sàng. Nếu máy báo lỗi kết nối, kiểm tra `http://localhost:8080/api/v1/products` và `http://localhost:8080/api/v1/categories`.
+
 Tạo bản build:
 
 ```bash
@@ -44,7 +52,7 @@ VITE_API_BASE_URL=http://localhost:8080/api/v1
 VITE_DEMO_MODE=false
 ```
 
-Khi chưa có backend, dùng `VITE_DEMO_MODE=true` và để URL trống. Admin và storefront chia sẻ danh mục demo trong trình duyệt. Trong chế độ API, dữ liệu rỗng và lỗi được hiển thị riêng. Khi đổi chế độ, khởi động lại Vite hoặc build lại. Xem request, response và yêu cầu CORS trong `docs/API_CONTRACT.md`.
+Trong bản nghiệm thu, giữ `VITE_DEMO_MODE=false`. Khi Backend chưa chạy, kiểm tra dịch vụ MySQL80 và khởi động Spring Boot trước khi tải lại trang. Chế độ offline có cấu hình `VITE_DEMO_MODE=true` dành cho bản minh họa riêng. Khi đổi chế độ, khởi động lại Vite hoặc build lại. [Request, response và CORS](docs/API_CONTRACT.md) · [Cài đặt Windows và tài khoản demo](../../docs/handover/week7/SYSTEM_ENVIRONMENT_FINAL.md).
 
 **Không đặt Gemini API Key, JWT secret, mật khẩu DB hoặc khóa thanh toán trong biến `VITE_*`.** Các bí mật phải được giữ ở backend.
 
@@ -53,16 +61,21 @@ Khi chưa có backend, dùng `VITE_DEMO_MODE=true` và để URL trống. Admin 
 - `/`: Trang chủ premium, danh mục, sản phẩm nổi bật, khu vực giới thiệu AI.
 - `/san-pham`: Tìm kiếm, lọc theo danh mục/giá/thương hiệu, sắp xếp, grid/list, phân trang.
 - `/san-pham/:slug`: Chi tiết, ảnh, giá, thông số, tồn kho, thêm giỏ/mua ngay.
-- `/gio-hang`: Chỉnh số lượng, xóa sản phẩm, mã NOVA10/TECH5, tính phí giao hàng.
-- `/thanh-toan`: Form người nhận, validation, COD/chuyển khoản/VNPay sandbox (chưa kết nối cổng thật).
-- Chat widget: giao diện hội thoại, gọi `/ai/chat` trong chế độ API. Chế độ demo trả lời theo từ khóa và gắn nhãn.
-- `/admin`: Bảng quản trị sản phẩm, thêm/sửa/xóa và tồn kho ở chế độ localStorage demo.
+- `/gio-hang`: Giỏ đồng bộ theo tài khoản CUSTOMER, chỉnh số lượng, xóa sản phẩm và báo giá NOVA10/TECH5.
+- `/thanh-toan`: Thông tin người nhận, COD và thanh toán mô phỏng trong profile dev.
+- `/don-hang` và `/don-hang/:id`: Lịch sử, chi tiết, hủy đơn đang chờ và thử lại thanh toán mô phỏng.
+- Nova Assistant hiển thị thẻ sản phẩm, bảng so sánh, điều kiện tương thích và nguồn kỹ thuật. Khách đã đăng nhập có thể thêm một sản phẩm vào giỏ ngay trong hội thoại qua API giỏ đang dùng. Widget có chế độ mở rộng trên desktop, vùng cuộn riêng và bố cục mobile.
+- `/admin`: Quản trị sản phẩm, đơn hàng và thống kê qua API với vai trò ADMIN. Bản demo cục bộ nằm ở `/admin-demo`.
 
-## 6. Trạng thái triển khai và giới hạn
+## 6. Trạng thái tích hợp
 
-Đây là **nền tảng Front-end / prototype có tương tác**. Dữ liệu sản phẩm, số liệu dashboard và thao tác Admin hiện chạy bằng dữ liệu demo ở trình duyệt. Chưa có backend Spring Boot, MySQL, xác thực/phân quyền máy chủ, Gemini API thật hoặc giao dịch VNPay thật. Admin phải được bảo vệ bằng Spring Security ở backend trước khi triển khai thực tế.
+Hồ sơ nghiệm thu Tuần 7 gồm bốn nhóm kiểm thử, ảnh Chrome, kết quả Gemini thật và đối chiếu MySQL. [Tổng kết Giai đoạn 4](docs/evidence/week7/phase4/FINAL_TEST_SUMMARY.md).
 
-Schema Chương 3 hiện có 9 bảng: `users`, `categories`, `products`, `carts`, `cart_items`, `orders`, `order_items`, `payments`, `ai_consultations`. Giao diện có thêm các trường mô tả như `brand`, `image`, `gallery`, `specs`, `rating`; cần thống nhất DTO và cân nhắc mở rộng bảng sản phẩm/ảnh/thông số trước khi lưu dữ liệu thật.
+Ở chế độ API, Frontend đọc catalog từ Backend MySQL và hỗ trợ `/dang-nhap`, `/dang-ky`, `/tai-khoan` và `/admin`. Route `/admin` yêu cầu phiên đăng nhập hợp lệ với vai trò ADMIN. CRUD sản phẩm dùng API và thao tác ngừng bán giữ sản phẩm trong MySQL. Chế độ demo có màn hình quản trị cục bộ tại `/admin-demo`.
+
+Bản nghiệm thu lưu giỏ, đơn hàng và kết quả thanh toán mô phỏng trong MySQL. Nova Assistant kết nối Gemini qua Backend trong chế độ API. [Cấu hình Gemini phía Backend](../../Backend/NovaMart_Backend/README.md#cấu-hình-gemini) · [Kết quả Tuần 6](docs/evidence/week6/TEST_CASES.md) · [Kiến trúc AI cuối cùng](../../docs/handover/week7/AI_ARCHITECTURE_FINAL.md).
+
+Để trải nghiệm Actionable UI, chạy Spring Boot và Vite như hướng dẫn trên, mở **Hỏi Nova**, rồi hỏi giá hoặc so sánh sản phẩm. Dùng tài khoản CUSTOMER để thêm hàng và mở **Xem giỏ hàng** từ thông báo xác nhận. [Minh chứng Giai đoạn 3](docs/evidence/week7/phase3/PHASE3_BROWSER_EVIDENCE.md).
 
 ## 7. Git gợi ý
 

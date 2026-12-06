@@ -1,25 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { BarChart3, Boxes, ChevronDown, LayoutDashboard, LogOut, Package, Pencil, Plus, Search, Settings, ShoppingCart, Trash2, Users, X } from 'lucide-react'
-import { categories, mockProducts } from '../data/products'
+import { categories as demoCategories, mockProducts } from '../data/products'
 import { readDemoProducts, saveDemoProducts, subscribeDemoProducts } from '../data/demoCatalog'
 import { isDemoMode } from '../services/apiClient'
+import { getCategories } from '../services/productService'
+import { deactivateAdminProduct, getAdminProducts, saveAdminProduct } from '../services/adminProductService'
+import { useAuthStore } from '../store/useAuthStore'
+import AdminOrders, { AdminOrderStats } from './AdminOrders'
 import { formatCurrency, formatNumber } from '../utils/format'
 
 const navigation = [
   { id: 'overview', label: 'Tổng quan', title: 'Tổng quan cửa hàng', Icon: LayoutDashboard },
   { id: 'products', label: 'Sản phẩm', title: 'Quản lý sản phẩm', Icon: Package },
-  { id: 'orders', label: 'Đơn hàng', Icon: ShoppingCart, unavailable: 'Quản lý đơn hàng sẽ khả dụng khi kết nối API đơn hàng.' },
+  { id: 'orders', label: 'Đơn hàng', title: 'Quản lý đơn hàng', Icon: ShoppingCart },
   { id: 'customers', label: 'Khách hàng', Icon: Users, unavailable: 'Quản lý khách hàng sẽ khả dụng khi kết nối API tài khoản.' },
   { id: 'inventory', label: 'Kho hàng', title: 'Quản lý tồn kho', Icon: Boxes },
   { id: 'statistics', label: 'Thống kê', Icon: BarChart3 },
   { id: 'settings', label: 'Cài đặt', Icon: Settings, unavailable: 'Cài đặt hệ thống chưa được triển khai trong bản demo.' },
 ]
 
-const emptyForm = { name: '', brand: '', sku: '', price: '', stockQty: '', category: 'laptop' }
-const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
+const emptyForm = { name: '', brand: '', sku: '', slug: '', price: '', stockQty: '', image: '', description: '', active: true }
+
 
 function stockStatus(product) {
+  if (product.active === false) return { value: 'inactive', label: 'Ngừng bán' }
   if (product.stockQty === 0) return { value: 'out-stock', label: 'Hết hàng' }
   if (product.stockQty <= 10) return { value: 'low-stock', label: 'Sắp hết' }
   return { value: 'in-stock', label: 'Đang bán' }
@@ -46,11 +51,11 @@ function AdminSummary({ products }) {
   ))}</div>
 }
 
-function AdminStatistics({ products }) {
+function AdminStatistics({ products, categories }) {
   return (
     <section className="admin-table-panel">
       <div className="admin-table-heading">
-        <div><h3>Thống kê theo danh mục</h3><p>Tính từ danh mục sản phẩm demo hiện tại.</p></div>
+        <div><h3>Thống kê theo danh mục</h3><p>Tính từ danh mục sản phẩm hiện tại.</p></div>
       </div>
       <div className="admin-table-wrap">
         <table className="admin-table">
@@ -66,7 +71,8 @@ function AdminStatistics({ products }) {
   )
 }
 
-function ProductManagement({ products, inventory, onAdd, onEdit, onRemove }) {
+function ProductManagement({ categories, products, inventory, onAdd, onEdit, onRemove }) {
+  const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('')
   const filtered = useMemo(() => {
@@ -96,6 +102,7 @@ function ProductManagement({ products, inventory, onAdd, onEdit, onRemove }) {
               <option value="in-stock">Đang bán</option>
               <option value="low-stock">Sắp hết</option>
               <option value="out-stock">Hết hàng</option>
+              {!isDemoMode && <option value="inactive">Ngừng bán</option>}
             </>
           ) : categories.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
         </select>
@@ -115,7 +122,7 @@ function ProductManagement({ products, inventory, onAdd, onEdit, onRemove }) {
               <td><StockStatus product={product}/></td>
               <td><div className="table-actions">
                 <button onClick={() => onEdit(product)} aria-label={inventory ? 'Cập nhật tồn kho' : 'Sửa'}><Pencil size={15}/></button>
-                {!inventory && <button onClick={() => onRemove(product)} aria-label="Xóa"><Trash2 size={15}/></button>}
+                {!inventory && <button disabled={product.active === false} onClick={() => onRemove(product)} aria-label={isDemoMode ? "Xóa" : "Ngừng bán"}><Trash2 size={15}/></button>}
               </div></td>
             </tr>
           ))}</tbody>
@@ -124,19 +131,21 @@ function ProductManagement({ products, inventory, onAdd, onEdit, onRemove }) {
       </div>
       <div className="admin-table-footer">
         <span>Hiển thị {filtered.length} / {products.length} sản phẩm</span>
-        <span>Dữ liệu lưu trong trình duyệt này.</span>
+        <span>{isDemoMode ? 'Dữ liệu lưu trong trình duyệt này.' : 'Nguồn dữ liệu MySQL'}</span>
       </div>
     </section>
   )
 }
 
-function AdminProductForm({ modal, onClose, onSave }) {
+function AdminProductForm({ categories, modal, onClose, onSave }) {
   const [form, setForm] = useState(modal.product ? {
     ...modal.product,
     price: String(modal.product.price),
     stockQty: String(modal.product.stockQty),
-  } : emptyForm)
+    specsText: JSON.stringify(modal.product.specs ?? {}, null, 2),
+  } : { ...emptyForm, category: categories[0]?.id ?? '', specsText: '{}' })
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const inventory = modal.mode === 'inventory'
   const title = inventory ? 'Cập nhật tồn kho' : modal.product ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'
 
@@ -145,8 +154,9 @@ function AdminProductForm({ modal, onClose, onSave }) {
     setError('')
   }
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault()
+    if (busy) return
     const stockQty = Number(form.stockQty)
     if (form.stockQty === '' || !Number.isSafeInteger(stockQty) || stockQty < 0) {
       setError('Tồn kho phải là số nguyên từ 0 trở lên.')
@@ -159,29 +169,48 @@ function AdminProductForm({ modal, onClose, onSave }) {
     const sku = form.sku.trim()
     const price = Number(form.price)
     if (!inventory) {
-      if (!name || !brand || !sku || !categoryNames.has(category)) {
+      if (!name || !brand || !sku || !categories.some((item) => item.id === category)) {
         setError('Vui lòng nhập tên, thương hiệu, SKU và chọn danh mục hợp lệ.')
         return
       }
-      if (!Number.isSafeInteger(price) || price <= 0) {
-        setError('Giá bán phải là số nguyên VND lớn hơn 0.')
+      if (form.price === '' || !Number.isSafeInteger(price) || price < (isDemoMode ? 1 : 0)) {
+        setError(isDemoMode ? 'Giá bán phải là số nguyên VND lớn hơn 0.' : 'Giá bán phải là số nguyên VND không âm.')
         return
       }
     }
 
-    const changes = inventory ? { stockQty } : { name, brand, sku, price, stockQty, category }
-    const failure = onSave(changes)
-    if (failure) setError(failure)
+    let changes = inventory ? { stockQty } : { name, brand, sku, price, stockQty, category }
+    if (!inventory && !isDemoMode) {
+      const slug = form.slug.trim()
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        setError('Slug cần chữ thường, số và dấu gạch ngang.')
+        return
+      }
+      let specs
+      try { specs = JSON.parse(form.specsText) } catch { /* Show a form error below. */ }
+      if (!specs || Array.isArray(specs) || typeof specs !== 'object') {
+        setError('Thông số phải là một đối tượng JSON, ví dụ {"RAM":"16GB"}.')
+        return
+      }
+      changes = { ...changes, slug, specs, active: form.active, image: form.image?.trim(), description: form.description }
+    }
+    setBusy(true)
+    try {
+      const failure = await onSave(changes)
+      if (failure) setError(failure)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={() => { if (!busy) onClose() }}>
       <form className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title"
         onSubmit={submit} noValidate onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}>
+        onKeyDown={(event) => { if (event.key === 'Escape' && !busy) onClose() }}>
         <div className="modal-heading">
           <div><span className="eyebrow">PRODUCT MANAGEMENT</span><h3 id="admin-dialog-title">{title}</h3></div>
-          <button type="button" onClick={onClose} aria-label="Đóng"><X/></button>
+          <button type="button" disabled={busy} onClick={onClose} aria-label="Đóng"><X/></button>
         </div>
         {inventory ? (
           <>
@@ -196,18 +225,28 @@ function AdminProductForm({ modal, onClose, onSave }) {
               <label>SKU<input value={form.sku} onChange={(event) => update('sku', event.target.value)} required/></label>
             </div>
             <div className="modal-two">
-              <label>Giá bán (VND)<input type="number" min="1" value={form.price} onChange={(event) => update('price', event.target.value)} required/></label>
+              <label>Giá bán (VND)<input type="number" min={isDemoMode ? 1 : 0} value={form.price} onChange={(event) => update('price', event.target.value)} required/></label>
               <label>Tồn kho<input type="number" min="0" value={form.stockQty} onChange={(event) => update('stockQty', event.target.value)} required/></label>
             </div>
             <label>Danh mục<select value={form.category} onChange={(event) => update('category', event.target.value)}>
               {categories.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
             </select></label>
+            {!isDemoMode && <>
+              <label>Slug<input value={form.slug} maxLength={160} onChange={(event) => update('slug', event.target.value)} placeholder="ten-san-pham" required/></label>
+              <label className="admin-sale-option"><input type="checkbox" checked={form.active} onChange={(event) => update('active', event.target.checked)}/> Đang bán</label>
+              <details className="admin-product-extra">
+                <summary>Ảnh, mô tả và thông số kỹ thuật</summary>
+                <label className="form-field">URL ảnh<input type="url" value={form.image ?? ''} onChange={(event) => update('image', event.target.value)}/></label>
+                <label className="form-field">Mô tả<textarea rows="2" value={form.description ?? ''} onChange={(event) => update('description', event.target.value)}/></label>
+                <label className="form-field">Thông số kỹ thuật (JSON)<textarea rows="4" value={form.specsText} onChange={(event) => update('specsText', event.target.value)}/></label>
+              </details>
+            </>}
           </>
         )}
         {error && <div className="form-submit-error" role="alert">{error}</div>}
         <div className="modal-actions">
-          <button type="button" className="button button-outline" onClick={onClose}>Hủy</button>
-          <button className="button button-dark" type="submit">{inventory ? 'Lưu tồn kho' : 'Lưu sản phẩm'}</button>
+          <button type="button" className="button button-outline" disabled={busy} onClick={onClose}>Hủy</button>
+          <button className="button button-dark" disabled={busy} type="submit">{busy ? "Đang lưu…" : inventory ? 'Lưu tồn kho' : 'Lưu sản phẩm'}</button>
         </div>
       </form>
     </div>
@@ -219,6 +258,12 @@ export default function AdminPage() {
   const [activeNav, setActiveNav] = useState('products')
   const [modal, setModal] = useState(null)
   const [error, setError] = useState('')
+  const [categories, setCategories] = useState(() => isDemoMode ? demoCategories : [])
+  const [loading, setLoading] = useState(!isDemoMode)
+  const [notice, setNotice] = useState('')
+  const [retry, setRetry] = useState(0)
+  const routerNavigate = useNavigate()
+  const { user, end } = useAuthStore()
   const current = navigation.find(({ id }) => id === activeNav)
 
   useEffect(() => {
@@ -229,12 +274,41 @@ export default function AdminPage() {
     return unsubscribe
   }, [])
 
+  useEffect(() => {
+    if (isDemoMode) return
+    const controller = new AbortController()
+    setLoading(true)
+    Promise.all([getAdminProducts(controller.signal), getCategories({ signal: controller.signal })]).then(
+      ([items, catalogCategories]) => { setProducts(items); setCategories(catalogCategories); setLoading(false) },
+      (failure) => { if (!controller.signal.aborted) { setError(failure.message); setLoading(false) } },
+    )
+    return () => controller.abort()
+  }, [retry])
+
   const navigate = (next) => {
     setActiveNav(next)
     setError('')
   }
 
-  const save = (changes) => {
+  const save = async (changes) => {
+    if (!isDemoMode) {
+      const original = modal.product
+      const product = { ...emptyForm, ...original, ...changes }
+      if (product.oldPrice !== null && product.oldPrice <= product.price) product.oldPrice = null
+      if (original?.gallery?.length && original.image !== product.image && original.gallery[0] === original.image) {
+        product.gallery = [product.image, ...original.gallery.slice(1)].filter(Boolean)
+      }
+      try {
+        const saved = await saveAdminProduct(product, original?.id)
+        setProducts((items) => original ? items.map((item) => item.id === saved.id ? saved : item) : [saved, ...items])
+        setModal(null)
+        setError('')
+        setNotice(original ? 'Đã cập nhật sản phẩm.' : 'Đã thêm sản phẩm.')
+        return ''
+      } catch (failure) {
+        return failure.message
+      }
+    }
     const latest = readDemoProducts()
     const productId = modal.product?.id
     if (modal.product && !latest.some(({ id }) => id === productId)) return 'Sản phẩm đã bị xóa.'
@@ -272,7 +346,20 @@ export default function AdminPage() {
     }
   }
 
-  const remove = (product) => {
+  const remove = async (product) => {
+    if (!isDemoMode) {
+      if (!window.confirm('Ngừng bán "' + product.name + '"?')) return
+      setError('')
+      setNotice('')
+      try {
+        await deactivateAdminProduct(product.id)
+        setProducts((items) => items.map((item) => item.id === product.id ? { ...item, active: false } : item))
+        setNotice('Đã ngừng bán sản phẩm.')
+      } catch (failure) {
+        setError(failure.message)
+      }
+      return
+    }
     if (!window.confirm(`Xóa "${product.name}" khỏi danh mục demo?`)) return
     try {
       saveDemoProducts(readDemoProducts().filter(({ id }) => id !== product.id))
@@ -282,7 +369,7 @@ export default function AdminPage() {
     }
   }
 
-  const unavailable = !isDemoMode ? 'Cần kết nối chức năng quản trị với API có xác thực và quyền ADMIN.' : current.unavailable
+  const unavailable = current.unavailable || (isDemoMode && activeNav === 'orders' ? 'Kết nối Backend để xem đơn hàng.' : '')
 
   return (
     <div className="admin-shell">
@@ -298,27 +385,34 @@ export default function AdminPage() {
         <Link to="/" className="admin-back-link"><LogOut/> Quay lại cửa hàng</Link>
         <div className="admin-user">
           <div className="admin-user-avatar">AD</div>
-          <div><strong>Admin NovaMart</strong><small>{!isDemoMode ? 'Yêu cầu xác thực' : 'Quản trị viên demo'}</small></div>
+          <div><strong>{user?.fullName ?? "Admin NovaMart"}</strong><small>{user?.role ?? "Quản trị viên demo"}</small></div>
         </div>
       </aside>
       <main className="admin-main">
         <header className="admin-topbar">
           <div><span className="admin-breadcrumb">NovaMart / <strong>{current.label}</strong></span><h1>{current.title || current.label}</h1></div>
-          <div className="admin-top-actions"><Link to="/" className="admin-top-avatar" aria-label="Quay lại cửa hàng"><LogOut size={14}/></Link></div>
+          <div className="admin-top-actions">{isDemoMode
+            ? <Link to="/" className="admin-top-avatar" aria-label="Quay lại cửa hàng"><LogOut size={14}/></Link>
+            : <button type="button" className="admin-icon-btn" aria-label="Đăng xuất" onClick={() => { end(); routerNavigate('/dang-nhap', { replace: true }) }}><LogOut size={14}/></button>}
+          </div>
         </header>
         <div className="admin-content">
           {isDemoMode && <div className="admin-welcome"><div><h2>Quản trị NovaMart</h2><p>Danh mục demo lưu trong trình duyệt.</p></div><span className="demo-pill">DEMO MODE</span></div>}
           {error && <div className="form-submit-error" role="alert">{error}</div>}
-          {unavailable ? (
+          {notice && <p className="admin-notice" role="status">{notice}</p>}
+          {loading ? <p role="status">Đang tải danh mục…</p> : !isDemoMode && !categories.length && error ? (
+            <button type="button" className="button button-outline" onClick={() => { setError(''); setRetry((value) => value + 1) }}>Thử tải lại</button>
+          ) : unavailable ? (
             <section className="admin-table-panel">
               <div className="admin-table-heading"><div><h3>Chưa triển khai</h3><p>{unavailable}</p></div></div>
             </section>
           ) : (
             <>
-              {activeNav === 'overview' && <AdminSummary products={products}/>}
-              {activeNav === 'statistics' && <AdminStatistics products={products}/>}
+              {activeNav === 'overview' && <><AdminSummary products={products}/>{!isDemoMode && <AdminOrderStats/>}</>}
+              {activeNav === 'orders' && !isDemoMode && <AdminOrders/>}
+              {activeNav === 'statistics' && <AdminStatistics products={products} categories={categories}/>}
               {(activeNav === 'products' || activeNav === 'inventory') && (
-                <ProductManagement key={activeNav} products={products} inventory={activeNav === 'inventory'}
+                <ProductManagement key={activeNav} categories={categories} products={products} inventory={activeNav === 'inventory'}
                   onAdd={() => setModal({ mode: 'add' })}
                   onEdit={(product) => setModal({ product, mode: activeNav === 'inventory' ? 'inventory' : 'edit' })}
                   onRemove={remove}/>
@@ -327,7 +421,7 @@ export default function AdminPage() {
           )}
         </div>
       </main>
-      {modal && <AdminProductForm modal={modal} onClose={() => setModal(null)} onSave={save}/>}
+      {modal && <AdminProductForm categories={categories} modal={modal} onClose={() => setModal(null)} onSave={save}/>}
     </div>
   )
 }

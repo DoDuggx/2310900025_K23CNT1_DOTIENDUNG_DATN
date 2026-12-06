@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Search, ShoppingBag, Menu, X, Sparkles } from 'lucide-react'
+import { Search, ShoppingBag, Menu, X, Sparkles, UserRound } from 'lucide-react'
+import { useAuthStore } from '../store/useAuthStore'
 import { useCartStore } from '../store/useCartStore'
 
 export default function StoreHeader() {
@@ -10,6 +11,7 @@ export default function StoreHeader() {
   const currentQuery = onCatalog ? new URLSearchParams(location.search).get('q') || '' : ''
   const [search, setSearch] = useState(currentQuery)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const account = useAuthStore((state) => state.user)
   const count = useCartStore((state) => state.getCount())
   useEffect(() => setSearch(currentQuery), [currentQuery, location.key])
 
@@ -38,6 +40,7 @@ export default function StoreHeader() {
           <Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm thiết bị, thương hiệu..." aria-label="Tìm sản phẩm" /><button type="submit">Tìm kiếm</button>
         </form>
         <div className="header-actions">
+          <Link className="account-link" to={account ? '/tai-khoan' : '/dang-nhap'} aria-label={account ? 'Tài khoản' : 'Đăng nhập'}><UserRound size={20}/></Link>
           <button className="ai-shortcut ai-shortcut-button" type="button" aria-label="Mở trợ lý AI" onClick={() => window.dispatchEvent(new Event('novamart:open-chat'))}><Sparkles size={17} /><span>AI tư vấn</span></button>
           <Link to="/gio-hang" className="cart-link" aria-label="Giỏ hàng"><ShoppingBag size={21} /><span>Giỏ hàng</span><b>{count}</b></Link>
         </div>

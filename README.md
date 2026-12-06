@@ -1,46 +1,72 @@
-# Đồ án tốt nghiệp – NovaMart
+# NovaMart
 
-Website kinh doanh thiết bị công nghệ tích hợp AI tư vấn sản phẩm và thanh toán trực tuyến.
+Website kinh doanh thiết bị công nghệ tích hợp Nova Assistant bằng Gemini. Bản Tuần 7 dùng catalog MySQL, giỏ hàng theo tài khoản và thanh toán trực tuyến mô phỏng.
 
-## Cấu trúc repository
+## Chức năng
 
-- Frontend/NovaMart_Frontend: giao diện React 19 + Vite 6.
-- Backend/NovaMart_Backend: REST API Java 21 + Spring Boot 3.5.7 + MySQL.
-- Backend/NovaMart_Backend/docs/API_TESTING.md: hướng dẫn kiểm thử API bằng PowerShell.
+- **CUSTOMER** đăng ký, đăng nhập, tìm và lọc sản phẩm, cập nhật giỏ, áp voucher, đặt đơn COD hoặc thanh toán mô phỏng, theo dõi và hủy đơn khi đủ điều kiện.
+- **ADMIN** quản lý sản phẩm, tồn kho và trạng thái đơn hàng. Ngừng bán giữ bản ghi sản phẩm cho lịch sử đơn.
+- **Nova Assistant** tìm theo SKU, tên hoặc ngân sách, so sánh thiết bị và gợi ý phụ kiện có căn cứ. Thẻ AI mở đúng sản phẩm và cho CUSTOMER thêm vào giỏ MySQL.
 
-## Chạy Front-end
+## Kiến trúc và mã nguồn
 
-1. Mở thư mục Frontend/NovaMart_Frontend trong VS Code.
-2. Chạy npm install.
-3. Sao chép .env.example thành .env.
-4. Chạy npm run dev.
-5. Mặc định giao diện dùng chế độ demo. Khi backend đã chạy, sửa .env thành:
+| Thư mục | Nội dung |
+|---|---|
+| `Frontend/NovaMart_Frontend/` | React 19, Vite 6.4.6, React Router, Zustand, giao diện storefront và quản trị |
+| `Backend/NovaMart_Backend/` | Java 21, Spring Boot 3.5.14, REST API, JWT/BCrypt, MySQL 8.0.43 và Flyway |
+| `Backend/NovaMart_Backend/src/main/resources/db/` | Flyway V1–V5. V2 seed chỉ ở profile `dev`. |
+| `docs/handover/week7/` | Lược đồ MySQL, cardinality, kiến trúc AI, DDL chỉ cấu trúc, bản sao migration và bàn giao |
+| `Frontend/NovaMart_Frontend/docs/evidence/` | Bảng nghiệm thu và một số ảnh đã rà soát để công bố |
+| `Start-All.ps1` | Điều phối Backend và Frontend trên Windows |
 
-    VITE_API_BASE_URL=http://localhost:8080/api/v1
-    VITE_DEMO_MODE=false
+React → Spring Boot → MySQL và Gemini. Gemini chỉ chọn trạng thái, tiêu chí hoặc ID theo schema. Backend kiểm tra với catalog và quan hệ tương thích rồi dựng câu trả lời. [Hợp đồng API](Frontend/NovaMart_Frontend/docs/API_CONTRACT.md) · [Kiến trúc AI](docs/handover/week7/AI_ARCHITECTURE_FINAL.md).
 
-## Chạy Back-end
+## Cài lần đầu trên Windows
 
-Yêu cầu JDK 21, Maven 3.9+ và MySQL 8.x.
+Yêu cầu PowerShell, MySQL Server 8.0 với dịch vụ `MySQL80`, JDK 21 trong `JAVA_HOME` và Node.js theo `engines` trong `package.json`. Mặc định MySQL dùng cổng **3306**, Backend **8080**, Frontend **5173**. Kiểm tra MySQL bằng `Get-Service MySQL80`. Nếu dịch vụ đang dừng, dùng PowerShell quản trị chạy `Start-Service MySQL80`.
 
-1. Tạo database novamart_db hoặc cấp quyền để ứng dụng tự tạo database.
-2. Mở terminal tại Backend/NovaMart_Backend.
-3. Cấu hình DB_PASSWORD nếu MySQL có mật khẩu.
-4. Chạy mvn spring-boot:run.
-5. API chạy tại http://localhost:8080/api/v1.
+Trong `Backend/NovaMart_Backend`, chạy các lệnh sau trên một máy cài mới.
 
-Chi tiết tài khoản demo, biến môi trường, API và kiểm thử nằm trong Backend/NovaMart_Backend/README.md.
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Connect-MySql.ps1
+.\mvnw.cmd -B -ntp -DskipTests package
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Set-NovaMartGemini.ps1
+```
 
-## Công nghệ
+`Connect-MySql.ps1` kiểm tra schema và chuẩn bị tài khoản DB cho ứng dụng. Các prompt nhập ẩn tiếp nhận mật khẩu MySQL và mật khẩu demo do người dùng đặt. Launcher chạy Flyway trên schema mới với profile `dev`, tạo 10 bảng nghiệp vụ, nạp 12 danh mục, 16 sản phẩm, 12 tài khoản mẫu và 7 cặp tương thích. Hai tài khoản demo dưới đây được bật ở lần đầu nếu có mật khẩu hợp lệ đã cấu hình.
 
-- Front-end: React 19, Vite 6, React Router, Zustand, CSS3.
-- Back-end: Java 21, Spring Boot 3.5.7, Spring Web, Spring Data JPA, Spring Security, JWT.
-- Database: MySQL 8.x.
-- AI: Google Gemini API (chỉ gọi thật khi cấu hình GEMINI_API_KEY ở backend).
-- Thanh toán: cơ chế giả lập SUCCESS/FAILED; VNPay Sandbox thật chưa được tích hợp chữ ký và callback.
+| Vai trò | Email demo |
+|---|---|
+| CUSTOMER | `customer1@novamart.example` |
+| ADMIN | `admin@novamart.example` |
 
-## Trạng thái triển khai
+`Set-NovaMartGemini.ps1` có prompt ẩn để dán key từ Google AI Studio. Hai script lưu cấu hình bằng Windows DPAPI trong `.local/` theo tài khoản Windows hiện tại. Dùng lại cùng tài khoản Windows để launcher tự nạp thiết lập. Chỉ URL API và chế độ demo nằm trong cấu hình công khai của Vite. [Môi trường và cấu hình an toàn](docs/handover/week7/SYSTEM_ENVIRONMENT_FINAL.md) · [DDL chỉ cấu trúc](docs/handover/week7/NOVAMART_SCHEMA_ONLY.sql).
 
-Front-end đã có giao diện cửa hàng, danh mục, chi tiết sản phẩm, giỏ hàng, checkout, chatbot và admin demo. Backend có mã nguồn nền tảng cho đăng ký/đăng nhập JWT, danh mục/sản phẩm, tạo đơn, kiểm tra tồn kho, voucher, admin API, Gemini API và thanh toán giả lập.
+Trong `Frontend/NovaMart_Frontend`, chạy `npm.cmd ci`. Khi cần chạy Vite riêng và chưa có `.env`, sao chép `.env.example` thành `.env` và giữ hai giá trị sau.
 
-**Lưu ý:** Mã nguồn Backend vừa được bổ sung vào repository nhưng cần được chạy và kiểm thử trên máy cá nhân trước khi ghi nhận Pass hoặc mô tả là đã vận hành hoàn chỉnh. Không đưa file .env, mật khẩu database, JWT secret hoặc Gemini API key lên GitHub.
+```dotenv
+VITE_API_BASE_URL=http://localhost:8080/api/v1
+VITE_DEMO_MODE=false
+```
+
+## Khởi động
+
+Từ thư mục gốc, chạy:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-All.ps1
+```
+
+Script kiểm tra MySQL80, các cổng, JDK, JAR và cấu hình, dùng lại tiến trình NovaMart đã sẵn sàng, hoặc chạy Backend và Vite trên loopback. Sau đó script mở `http://localhost:5173/san-pham`. Tham số `-NoBrowser` dành cho kiểm tra tự động. Khi khởi động lỗi, xem log trong `Backend/NovaMart_Backend/.local/start-all/`.
+
+Để chạy riêng, tại thư mục Backend gọi `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-NovaMart.ps1`. Tại thư mục Frontend chạy `npm.cmd run dev -- --host 127.0.0.1 --strictPort`. Kiểm tra `/api/v1/products` và `/api/v1/categories` trên Backend. [Hướng dẫn Backend](Backend/NovaMart_Backend/README.md) · [Hướng dẫn Frontend](Frontend/NovaMart_Frontend/README.md).
+
+## Kiểm thử
+
+- Backend: `.\mvnw.cmd -B -ntp verify`. Để chạy cả các ca tích hợp MySQL, chuẩn bị instance riêng với schema `novamart_test`, nạp mật khẩu thử nghiệm vào `NOVAMART_TEST_DB_PASSWORD` qua cơ chế cục bộ, rồi chạy launcher với `-Verify -TestDbUrl 'jdbc:mysql://127.0.0.1:33070/novamart_test' -TestDbUser <user-qa>`. Thay cổng ví dụ bằng cổng instance thử nghiệm.
+- Frontend: `npm.cmd ci` và `npm.cmd run build`.
+- Tuần 7 ghi **84/84 ca nghiệp vụ đạt**. Kiểm thử Backend toàn bộ ghi **72/72** và Frontend build thành công. [Nghiệm thu Giai đoạn 4](Frontend/NovaMart_Frontend/docs/evidence/week7/phase4/FINAL_TEST_SUMMARY.md) · [Kết quả kiểm tra nhánh phát hành](docs/handover/week7/RELEASE_VERIFICATION.md) · [Ảnh đã rà soát](Frontend/NovaMart_Frontend/docs/evidence/PUBLIC_EVIDENCE.md).
+
+## Phạm vi và giới hạn
+
+Thanh toán hỗ trợ COD và mô phỏng `SIMULATED` ở profile dev. Kết quả mô phỏng thành công và thất bại được lưu MySQL. Nova Assistant dựa trên dữ liệu catalog và các cặp tương thích có chứng cứ. Ô thiếu giữ null. Dịch vụ phụ thuộc kết nối, model và quota Gemini. Các lớp kiểm tra input, output, ID và quyền được nghiệm thu theo các ca đã ghi. [Giới hạn chi tiết](docs/handover/week7/FINAL_PROJECT_STATUS.md).

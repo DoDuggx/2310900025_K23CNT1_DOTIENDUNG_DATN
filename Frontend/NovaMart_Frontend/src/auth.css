@@ -1,0 +1,24 @@
+.auth-page{display:grid;place-items:center;padding:64px 0 80px}
+.auth-card{width:min(100%,460px);background:#fff;border:1px solid var(--line);padding:clamp(24px,6vw,44px)}
+.auth-card h1{font:700 clamp(26px,5vw,34px) Manrope,sans-serif;color:var(--navy);margin:15px 0 24px}
+.auth-icon{display:grid;place-items:center;width:46px;height:46px;background:#f3eee5;color:#8d693e}
+.auth-card .form-field{margin:0 0 16px;font-size:12px}
+.auth-card .form-field input{font-size:14px}
+.auth-submit{width:100%;margin-top:4px}
+.auth-submit:disabled{opacity:.65}
+.auth-alternate,.auth-success{margin:16px 0 0;font-size:12px;line-height:1.6}
+.auth-alternate a{color:#805c31;text-decoration:underline}
+.auth-success,.admin-notice{color:#2b624d;background:#edf5f0;padding:10px 14px;margin:0 0 14px;font-size:12px}
+.account-details{margin:0 0 24px}
+.account-details>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+.account-details dd{margin:0;text-align:right;overflow-wrap:anywhere;color:var(--navy);font-weight:700}
+.account-actions{display:flex;flex-wrap:wrap;gap:10px}
+.account-link{display:grid;place-items:center;color:var(--navy);flex-shrink:0}
+.admin-modal{max-height:calc(100dvh - 40px);overflow:auto}
+.admin-modal textarea{border:1px solid var(--line);padding:10px;font:inherit;resize:vertical;width:100%;color:var(--navy)}
+.admin-modal .admin-sale-option{flex-direction:row;align-items:center}
+.admin-modal .admin-sale-option input{accent-color:var(--navy)}
+.admin-modal .modal-actions button:disabled{opacity:.65}
+.admin-product-extra{margin:12px 0}
+.admin-product-extra summary{cursor:pointer;color:var(--navy);font-size:11px;font-weight:700}
+.status-pill.inactive{background:#ececf0;color:#626277}

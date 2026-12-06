@@ -1,127 +1,141 @@
-# API contract NovaMart Front-end ↔ Spring Boot
+# Hợp đồng API NovaMart Frontend ↔ Spring Boot
 
-Base URL: http://localhost:8080/api/v1
+Base URL: `/api/v1`
 
-## Endpoints hiện có
-
-| Method | Endpoint | Mục đích | Bảo vệ |
+| Method | Endpoint | Mục đích | Payload / tham số chính |
 |---|---|---|---|
-| POST | /auth/register | Đăng ký tài khoản USER | Public |
-| POST | /auth/login | Đăng nhập, cấp JWT | Public |
-| GET | /categories | Danh sách danh mục | Public |
-| GET | /products | Danh sách, tìm kiếm, lọc, phân trang | Public |
-| GET | /products/{id} | Chi tiết theo ID | Public |
-| GET | /products/by-slug/{slug} | Chi tiết theo slug | Public |
-| POST | /orders | Tạo đơn hàng, kiểm tra kho và voucher | Public checkout |
-| GET | /orders/{id} | Tra cứu đơn hàng | Public demo |
-| POST | /payments/initiate | Khởi tạo thanh toán | Public |
-| POST | /payments/simulate | Giả lập SUCCESS / FAILED | Chỉ bật ở môi trường phát triển |
-| POST | /ai/chat | Tư vấn sản phẩm bằng Gemini hoặc demo | Public |
-| GET | /admin/products | Danh sách sản phẩm quản trị | JWT + ADMIN |
-| POST | /admin/products | Thêm sản phẩm | JWT + ADMIN |
-| PUT | /admin/products/{id} | Cập nhật sản phẩm | JWT + ADMIN |
-| DELETE | /admin/products/{id} | Ngừng bán sản phẩm | JWT + ADMIN |
-| GET | /admin/orders | Danh sách đơn hàng | JWT + ADMIN |
-| PATCH | /admin/orders/{id}/status | Cập nhật trạng thái đơn | JWT + ADMIN |
+| GET | `/categories` | Danh sách danh mục | — |
+| GET | `/products` | Danh sách, tìm kiếm, lọc, phân trang | `keyword`, `categoryId`, `brand`, `minPrice`, `maxPrice`, `page`, `size`, `sort` |
+| GET | `/products/{id}` | Chi tiết sản phẩm theo ID | — |
+| GET | `/products/by-slug/{slug}` | Chi tiết cho liên kết trực tiếp | — |
+| GET | `/cart` | Giỏ hàng của tài khoản CUSTOMER | Trả `{items}` với giá, tồn, trạng thái bán và số lượng hiện tại |
+| POST | `/cart/items` | Thêm hoặc cộng số lượng | `{productId, quantity}` |
+| PUT | `/cart/items/{productId}` | Đặt số lượng | `{quantity}` |
+| DELETE | `/cart/items/{productId}` | Bỏ sản phẩm khỏi giỏ | Trả giỏ đã cập nhật |
+| POST | `/checkout/quote` | Báo giá | `{items: [{productId, quantity}], voucherCode}` |
+| POST | `/orders` | Tạo đơn hàng | Header `Idempotency-Key` và thông tin bên dưới |
+| GET | `/orders` | Lịch sử đơn của khách | `page`, `size` |
+| GET | `/orders/{id}` | Chi tiết đơn của khách | — |
+| POST | `/orders/{id}/cancel` | Hủy đơn đang chờ xác nhận | — |
+| POST | `/payments/initiate` | Mở hoặc thử lại thanh toán mô phỏng | `{orderId, provider: "SIMULATED"}` |
+| POST | `/payments/{id}/simulate` | Ghi kết quả thanh toán mô phỏng | `{outcome: "SUCCESS"}` hoặc `{outcome: "FAILURE"}` |
+| POST | `/auth/register` | Tạo tài khoản CUSTOMER | `{fullName, email, password}` |
+| POST | `/auth/login` | Đăng nhập và cấp JWT | `{email, password}` |
+| GET | `/auth/me` | Hồ sơ của phiên đang dùng | Header `Authorization: Bearer <JWT>` |
+| GET | `/admin/products` | Quản trị: danh sách sản phẩm | Yêu cầu role ADMIN |
+| POST | `/admin/products` | Quản trị: thêm sản phẩm | DTO sản phẩm; yêu cầu role ADMIN |
+| PUT | `/admin/products/{id}` | Quản trị: cập nhật sản phẩm | DTO sản phẩm; yêu cầu role ADMIN |
+| DELETE | `/admin/products/{id}` | Quản trị: xóa/ngừng bán | Yêu cầu role ADMIN |
+| GET | `/admin/orders` | Tìm và lọc đơn | `keyword`, `status`, `page`, `size` |
+| GET | `/admin/orders/{id}` | Xem chi tiết đơn | Yêu cầu role ADMIN |
+| PUT | `/admin/orders/{id}/status` | Cập nhật trạng thái đơn | `{status}` và role ADMIN |
+| GET | `/admin/dashboard` | Thống kê đơn hàng | Tổng đơn, đơn chờ, đơn hoàn tất và doanh thu đơn hoàn tất |
 
 ## Catalog
 
-- GET /categories trả mảng CategoryResponse gồm id, name và count. ID danh mục dùng các giá trị laptop, phone, audio, monitor, accessory, wearable để khớp dữ liệu Front-end.
-- GET /products nhận keyword, categoryId, brand, minPrice, maxPrice, page, size và nhiều sort dạng field,asc hoặc field,desc.
-- page bắt đầu từ 0; size mặc định 8 và tối đa 50.
-- Kết quả phân trang là Page JSON gồm content, totalElements, totalPages, number và size.
-- Các trường ProductResponse gồm id, slug, name, categoryId, brand, sku, price (VND), oldPrice, stockQty, image, gallery, description, badge, rating, reviewCount, specs và createdAt.
-- GET /products/{id} và GET /products/by-slug/{slug} trả cùng cấu trúc DTO; 404 nếu không tồn tại.
+- `GET /categories` trả mảng `{id, name}`. ID có thể là chuỗi hoặc số nguyên dương biểu diễn chính xác trong JavaScript. Dùng chuỗi cho ID Java vượt giới hạn này. `categoryId` trong bộ lọc và DTO sản phẩm tham chiếu cùng ID.
+- `GET /products` trả trực tiếp `{content, totalElements, totalPages, number, size}`. `page` và `number` bắt đầu từ 0. `size` là kích thước trang. API chấp nhận nhiều khóa `sort` dạng `field,asc|desc` theo thứ tự ưu tiên. Giao diện dùng `price`, `createdAt`, `rating` và `id`. ID làm tiêu chí cuối để các trang ổn định khi giá trị sắp xếp trùng.
+- Kết quả rỗng trả `200` với `content: []`, `totalElements: 0` và `totalPages: 0`. Khi yêu cầu vượt trang cuối nhưng vẫn có kết quả, giữ metadata đúng và trả `content: []` để giao diện điều hướng về trang hợp lệ.
+- Hai endpoint chi tiết trả cùng DTO. `id` dùng cho định danh và giỏ hàng. `slug` duy nhất dùng cho liên kết storefront. Các trường chính là `id`, `slug`, `name`, `categoryId`, `price` nguyên không âm theo VND và `stockQty` nguyên không âm. Có thể bổ sung `brand`, `sku`, `image`, `gallery`, `description`, `specs`, `oldPrice`, `rating`, `reviewCount` và `createdAt`. Trả `404` khi sản phẩm không tồn tại.
 
-## Authentication
+## Xác thực và quản trị sản phẩm
 
-Đăng ký:
-    
-    POST /auth/register
-    {
-      "fullName": "Khach Hang",
-      "email": "customer@example.test",
-      "password": "Customer@12345",
-      "phone": "0901234567"
-    }
+- `POST /auth/register` trả HTTP `201` và `{id, fullName, email, role}`. Email được chuẩn hóa và kiểm tra duy nhất. Trùng email trả `409`. Vai trò đăng ký do Backend đặt thành `CUSTOMER`.
+- `POST /auth/login` trả `200` với `{accessToken, expiresAt, user}`. Sai thông tin đăng nhập trả `401`. `GET /auth/me` trả cùng cấu trúc hồ sơ như đăng ký. JWT thiếu, sai chữ ký hoặc hết hạn trả `401`. Tài khoản đã xác thực nhưng thiếu quyền Admin nhận `403`. Token có thời hạn 30 phút. Backend kiểm tra tài khoản còn được bật và dùng vai trò hiện tại từ MySQL.
+- Admin gửi cùng header Bearer. `GET /admin/products` trả mảng DTO sản phẩm, gồm cả bản ghi ngừng bán với `active: false`.
+- `POST /admin/products` trả `201`, `PUT /admin/products/{id}` trả `200`. Cả hai nhận `name`, `slug`, `sku`, `brand`, `categoryId`, `price`, `stockQty`, `active` và các trường tùy chọn `oldPrice`, `image`, `gallery`, `description`, `specs`, `badge`. Giá nguyên VND và tồn kho nguyên đều không âm. `specs` là đối tượng JSON có giá trị văn bản hoặc số. Trùng SKU hoặc slug trả `409`.
+- `DELETE /admin/products/{id}` đặt `active=false` và trả `204`. API catalog chỉ hiển thị sản phẩm đang bán. Bản ghi giữ nguyên ID để bảo toàn tham chiếu lịch sử. Có thể bật bán lại bằng `PUT`.
 
-Đăng nhập:
+## Giỏ hàng, đơn hàng và thanh toán
 
-    POST /auth/login
-    {
-      "email": "admin@novamart.local",
-      "password": "Admin@12345"
-    }
+Các endpoint giỏ hàng, báo giá, đơn hàng và thanh toán yêu cầu JWT của `CUSTOMER`. Khách chỉ xem hoặc thao tác với đơn của mình. Truy cập chi tiết hoặc hủy đơn của người khác trả `404`. Dữ liệu giỏ demo trên trình duyệt được dùng riêng trong chế độ demo.
 
-Response trả token, tokenType, expiresIn và user. Gọi endpoint Admin bằng header:
+`POST /checkout/quote` trả `{items, subtotal, discount, shipping, total, voucherCode, simulationEnabled}`. Backend tra giá, trạng thái bán và tồn kho từ MySQL. NOVA10 giảm 10% tối đa 1.000.000 đồng và TECH5 giảm 5%. Khoản giảm làm tròn đến đồng gần nhất, với phần lẻ 0,5 đồng được làm tròn lên. Phí giao hàng là 30.000 đồng nếu tiền hàng lớn hơn 0 và dưới 2.000.000 đồng, tính trước giảm giá. Sản phẩm thiếu hàng hoặc ngừng bán trả `409`. Mã không hợp lệ trả `400`.
 
-    Authorization: Bearer <JWT>
+`POST /orders` nhận payload sau. Bỏ qua `voucherCode` nếu khách chưa áp dụng mã. Backend xác nhận mã, giá và tồn kho, sau đó tính lại tổng tiền.
 
-Role được cấp từ dữ liệu tài khoản trong database; mật khẩu được lưu bằng BCrypt.
+```json
+{
+  "recipientName": "Khách Demo",
+  "recipientPhone": "0901234567",
+  "recipientEmail": "customer@example.test",
+  "shippingAddress": "123 Đường Ví Dụ",
+  "note": "",
+  "items": [{ "productId": "17", "quantity": 1 }],
+  "paymentMethod": "SIMULATED",
+  "voucherCode": "NOVA10"
+}
+```
 
-## Đơn hàng
+- Phương thức đặt hàng nhận `COD` hoặc `SIMULATED`. Backend tính lại giá trong transaction, khóa dòng sản phẩm, trừ tồn kho và ghi đơn cùng các dòng sản phẩm. API trả `201` với `id`, `orderCode`, `status`, `paymentStatus`, `totalAmount` và chi tiết đơn.
+- `Idempotency-Key` dài 8–128 ký tự, gồm chữ, số, dấu gạch ngang hoặc gạch dưới. Cùng tài khoản, khóa và payload trả lại đơn đã tạo. Cùng khóa với payload khác trả `409`. CORS cho phép `Authorization`, `Content-Type` và `Idempotency-Key`.
+- `GET /orders` và `GET /admin/orders` trả `{content, totalElements, number, size}`, với trang bắt đầu từ 0 và kích thước tối đa 100. Chi tiết đơn trả giá tại thời điểm đặt và lịch sử từng lần thanh toán.
+- Thanh toán mô phỏng chỉ chạy với profile `dev`. `/payments/initiate` trả giao dịch, dùng lại lượt đang chờ hoặc đã thanh toán. Sau `FAILED`, khách có thể tạo lượt mới. `/payments/{id}/simulate` trả chi tiết đơn sau khi lưu kết quả. Gửi lại cùng kết quả không ghi thêm giao dịch. Chỉ có dữ liệu mô phỏng trong MySQL.
+- Luồng Admin là `PENDING → CONFIRMED → SHIPPING → COMPLETED`. Có thể hủy từ `PENDING` hoặc `CONFIRMED`. Khách chỉ hủy được `PENDING`. Xác nhận đơn trực tuyến yêu cầu `PAID`. Hủy đơn hoàn tồn kho một lần, đóng giao dịch đang chờ và đánh dấu `REFUNDED` nếu đã thanh toán mô phỏng. COD chuyển sang `PAID` khi Admin hoàn tất đơn.
 
-POST /orders yêu cầu header Idempotency-Key. Payload:
+## Chat
 
-    {
-      "recipientName": "Khách Demo",
-      "recipientPhone": "0901234567",
-      "recipientEmail": "customer@example.test",
-      "shippingAddress": "123 Đường Ví Dụ, Hà Nội",
-      "note": "",
-      "items": [{ "productId": 1, "quantity": 1 }],
-      "paymentMethod": "COD",
-      "voucherCode": "NOVA10"
-    }
+`POST /api/v1/ai/chat` nhận JSON. Khách vãng lai có thể gọi đúng route POST này. Mặc định có 8 yêu cầu/phút theo IP, tối đa 12 yêu cầu/phút toàn tiến trình và 2 yêu cầu đồng thời.
 
-Backend tự đọc giá và tồn kho từ database, kiểm tra số lượng, tính subtotal, discount, shippingFee và totalAmount. Không tin giá do trình duyệt gửi lên. Phí giao hàng hiện là 30.000đ nếu subtotal dưới 2.000.000đ; miễn phí từ 2.000.000đ. Voucher seed: NOVA10 và TECH5.
+```json
+{
+  "message": "Có phụ kiện nào tương thích với mẫu đó không?",
+  "context": {
+    "recentUserMessages": ["So sánh MacBook Pro và ASUS ROG Zephyrus G16", "Tôi chọn MacBook Pro"],
+    "productIds": ["1", "2"],
+    "comparisonProductIds": ["1", "2"],
+    "deviceProductId": "1",
+    "accessoryProductIds": []
+  }
+}
+```
 
-Cùng Idempotency-Key và cùng payload trả lại đơn đã tạo; cùng key nhưng payload khác trả HTTP 409.
+`message` bắt buộc, từ 1 đến 2.000 ký tự. `context` là tùy chọn, có tối đa 3 câu hỏi cũ (mỗi câu tối đa 2.000 ký tự) và 5 `productIds`. `comparisonProductIds` và `accessoryProductIds` tối đa 4 ID mỗi trường. `deviceProductId` lưu thiết bị được chọn. Các ID là chuỗi số nguyên dương. Backend đối chiếu MySQL và loại bản ghi không tồn tại hoặc đã ngừng bán.
 
-Phương thức thanh toán được chấp nhận khi tạo đơn: COD, BANK_TRANSFER, VNPAY.
+| Trường phản hồi | Ý nghĩa |
+|---|---|
+| `reply` | Văn bản tiếng Việt dựng từ quyết định đã xác thực và dữ liệu MySQL hiện hành |
+| `provider` | `gemini` khi sử dụng quyết định có cấu trúc của Gemini. `novamart` khi ứng dụng tự xác nhận tồn 0 hoặc tạo thông báo. |
+| `status` | `answered`, `needs_clarification`, `no_matches`, `out_of_scope` hoặc `blocked` |
+| `products` | Danh sách mục có `id`, `slug`, `name`, `image`, giá VND nguyên `price`, `stockQty` và `canAddToCart`. Sản phẩm được hỏi đích danh có thể trả tồn 0 và `canAddToCart: false`. |
+| `comparison` | Có giá trị khi đối chiếu thành công. Gồm `productIds`, `rows`, `criteria`, `preferredProductId` có thể null, `notes` và `missingSpecs`. Mỗi hàng có `key`, `label`, và `values` theo ID. Ô thiếu giữ `null`, giá và tồn là số nguyên. |
+| `accessories` | Các đề xuất mua đã xác minh. Mỗi mục có `deviceProductId`, `accessoryProductId`, `compatibilityStatus`, `reason`, `conditions` và `evidence` gồm hãng, model, URL và ngày đối chiếu. Hai ID có dữ liệu hiện hành trong `products`. |
+| `compatibilityChecks` | Kết quả kiểm tra cặp được hỏi đích danh khi chưa thể đề xuất mua. Dùng cùng cấu trúc với `accessories` và có thể trả `unknown` hoặc `incompatible`. ID trong mục kiểm tra không cấp quyền thêm giỏ. |
+| `conversation` | Khi hướng tư vấn thay đổi, trả `deviceProductId` đã xác minh hoặc `null` nếu cần chọn lại một thiết bị. `conversation: null` dùng cho luồng chat cơ bản. |
 
-## Payment
+So sánh kỹ thuật nhận 2–4 laptop hoặc 2–4 điện thoại. Nếu tên rút gọn khớp nhiều biến thể, Nova yêu cầu tên đầy đủ hoặc SKU. Hai phụ kiện đã tư vấn có thể đối chiếu theo giá. Tên, thông số, tồn kho, giá và kết luận dựa trên dữ liệu hiện hành. Chỉ đề xuất mua phụ kiện `compatible` hoặc `conditional` có nguồn và điều kiện rõ, còn bán, còn hàng và trong ngân sách nếu có.
 
-POST /payments/initiate nhận:
+Backend ưu tiên SKU trùng đầy đủ khi các biến thể dùng chung tiền tố. Với câu hỏi riêng về giá hoặc xếp dung lượng RAM có dữ kiện, Gemini chỉ chọn khóa tiêu chí tương ứng. Với phụ kiện, schema Gemini ràng buộc một đến bốn ID trong tập đã xác minh. Khi câu hỏi nêu một thiết bị khác thiết bị đã xác minh trong context, Backend gửi tập phụ kiện của thiết bị mới và bỏ các câu cũ khỏi payload Gemini của lượt đó. Ngân sách được áp ở Backend theo câu hiện tại hoặc khi người dùng yêu cầu dùng ngân sách đã nêu. Backend kiểm tra quyết định Gemini rồi đọc lại giá, tồn kho và quan hệ tương thích trước khi trả response.
 
-    { "orderId": 1, "provider": "VNPAY_SANDBOX" }
+Widget Giai đoạn 3 liên kết `comparison.productIds`, `accessories.deviceProductId` và `accessories.accessoryProductId` với dữ liệu thẻ trong `products`. Chỉ phản hồi `answered` có sản phẩm hợp lệ mới hiển thị thẻ mua hàng. Ô so sánh `null` hiển thị “Chưa có dữ liệu”. `compatibilityChecks` hiển thị cảnh báo và nguồn tham khảo, không mở thao tác mua.
 
-Hiện VNPay Sandbox thật chưa được cấu hình chữ ký và callback; endpoint trả status UNAVAILABLE, không giả nhận giao dịch.
+Khi khách bấm **Thêm vào giỏ**, widget dùng store giỏ chung và gửi `POST /cart/items` với JWT CUSTOMER và payload `{ "productId": "1", "quantity": 1 }`. Giỏ cập nhật từ response của Backend. Backend xác thực lại trạng thái bán và tồn kho, lấy giá hiện hành từ MySQL và cộng thêm một vào số lượng dòng đã có. Widget giữ cuộc hội thoại sau khi thêm, chỉ báo thành công khi store nhận lại dòng giỏ đã cập nhật. Khi mất quyền hoặc mạng lỗi, widget hiển thị trạng thái và giữ kết quả tư vấn.
 
-Để kiểm thử luồng thành công/thất bại, gọi:
+| HTTP | `ProblemDetail.code` |
+|---|---|
+| 400 | `AI_INVALID_REQUEST`, có thể có `fieldErrors` |
+| 429 | `AI_RATE_LIMITED` và header `Retry-After` |
+| 502 | `AI_INVALID_RESPONSE`, gồm trường hợp Gemini chọn ID ngoài tập ứng viên |
+| 503 | `AI_NOT_CONFIGURED`, `AI_UPSTREAM_AUTH`, `AI_MODEL_UNAVAILABLE`, `AI_UPSTREAM_LIMIT` hoặc `AI_UNAVAILABLE` |
+| 504 | `AI_TIMEOUT` |
 
-    POST /payments/initiate
-    { "orderId": 1, "provider": "SIMULATED" }
+Lỗi giới hạn upstream có thể kèm `Retry-After` nếu Gemini cung cấp giá trị hợp lệ. Lời đáp ngoài phạm vi hoặc bị chặn là phản hồi nghiệp vụ HTTP 200.
 
-Sau đó gọi:
+Model bản nghiệm thu là `gemini-3.5-flash-lite`. `ChatWidget` giữ ngữ cảnh trong state React và gửi lại qua request. Endpoint chat đọc catalog và quan hệ tương thích, trả kết quả trực tiếp. Thao tác ghi giỏ đi qua endpoint commerce riêng. [Kiến trúc AI cuối cùng](../../../docs/handover/week7/AI_ARCHITECTURE_FINAL.md).
 
-    POST /payments/simulate
-    { "orderId": 1, "result": "SUCCESS" }
+## Lỗi HTTP
 
-Đổi result thành FAILED để kiểm tra nhánh thất bại. Đây chỉ là cơ chế giả lập phục vụ kiểm thử đồ án.
+- `400` hoặc `422` dùng cho lỗi validation. Có thể trả `{ "fieldErrors": { "recipientEmail": "Email chưa hợp lệ." } }` để gắn lỗi vào trường tương ứng.
+- `401` yêu cầu đăng nhập, `403` báo thiếu quyền, `404` báo tài nguyên không tồn tại, `409` báo xung đột và `500` báo sự cố hệ thống. API thật trả lỗi hoặc danh sách rỗng đúng trạng thái. Giao diện chỉ dùng dữ liệu demo khi chế độ demo được bật.
 
-## AI Chat
+## Quy tắc tích hợp
 
-POST /ai/chat nhận:
+1. Giá, tồn kho và tổng tiền phải được backend tính/kiểm tra lại; không tin dữ liệu gửi từ trình duyệt.
+2. `VITE_API_BASE_URL` chỉ chứa URL công khai của API. Không đưa Gemini API Key hoặc thông tin cổng thanh toán vào front-end.
+3. Gemini API được gọi từ Spring Boot với tập ứng viên giới hạn. Backend dựng lại dữ kiện, giới hạn tiêu chí và ID theo MySQL, rồi xác minh lại trước khi trả. Widget giữ ngữ cảnh ngắn để hỗ trợ lượt sau.
+4. Thanh toán mô phỏng lưu trong `payments` và chỉ mở ở profile `dev`.
+5. Các endpoint `/admin/**` phải yêu cầu xác thực và role `ADMIN` ở Spring Security.
 
-    { "message": "Tư vấn laptop để lập trình dưới 30 triệu" }
+## Lưu ý khớp lược đồ Chương 3
 
-Trả reply và provider. provider=gemini chỉ khi backend đã cấu hình GEMINI_API_KEY và gọi Gemini thành công. Nếu chưa có key, API trả provider=demo. API key chỉ được lưu ở backend.
-
-## HTTP errors
-
-- 400: JSON hoặc tham số không hợp lệ.
-- 401: chưa xác thực hoặc thông tin đăng nhập không đúng.
-- 403: tài khoản không có role ADMIN.
-- 404: không tìm thấy sản phẩm/đơn hàng.
-- 409: SKU/email trùng hoặc Idempotency-Key xung đột.
-- 422: tồn kho không đủ hoặc voucher không hợp lệ.
-- 500: lỗi hệ thống.
-
-## Lưu ý tích hợp
-
-1. Trong Front-end, đặt VITE_API_BASE_URL=http://localhost:8080/api/v1 và VITE_DEMO_MODE=false trong file .env.
-2. Khởi động lại Vite sau khi đổi biến môi trường.
-3. Backend cho phép CORS mặc định từ http://localhost:5173.
-4. Front-end hiện đã có service gọi catalog, orders và AI. Giao diện đăng nhập và kết nối Admin page với JWT cần được hoàn thiện tiếp.
-5. Không đưa DB password, JWT secret, Gemini API key hoặc thông tin thanh toán vào biến VITE_*.
+MySQL chính có 10 bảng nghiệp vụ sau Flyway V1–V5. `products` lưu thương hiệu, ảnh chính, `gallery` dạng mảng JSON, `specs` dạng đối tượng JSON, giá và tồn kho. `orders` lưu email người nhận, ghi chú, mã voucher, phương thức thanh toán, tổng tiền và cặp trường idempotency. `payments` lưu từng lượt giao dịch. `product_compatibility` có khóa ghép từ hai FK tới `products`, kèm trạng thái, điều kiện và nguồn chứng cứ. [Lược đồ đã xác minh](../../../docs/handover/week7/DATABASE_SCHEMA_FINAL.md) · [Cardinality và chính sách tham chiếu](../../../docs/handover/week7/DATABASE_RELATIONSHIPS.md).

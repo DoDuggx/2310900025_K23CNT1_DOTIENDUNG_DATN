@@ -1,3 +1,5 @@
+import { useAuthStore } from '../store/useAuthStore'
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
 const demoSetting = (import.meta.env.VITE_DEMO_MODE || '').trim().toLowerCase()
 
@@ -13,18 +15,28 @@ const errorMessages = {
 }
 
 export class ApiError extends Error {
-  constructor(message, { status, fieldErrors } = {}) {
+  constructor(message, { status, fieldErrors, code, retryAfter } = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors
+    this.code = code
+    this.retryAfter = retryAfter
   }
 }
 
 export async function apiRequest(path, options = {}) {
   if (!API_BASE_URL || isDemoMode) throw new ApiError('API chưa được bật hoặc chưa có địa chỉ.')
 
-  const headers = new Headers(options.headers)
+  const { authenticated = false, problemDetails = false, ...request } = options
+  const headers = new Headers(request.headers)
+  const session = useAuthStore.getState()
+  const token = authenticated ? session.accessToken : null
+  if (authenticated && (!token || Date.parse(session.expiresAt) <= Date.now())) {
+    if (token) session.end(true, token)
+    throw new ApiError(errorMessages[401], { status: 401 })
+  }
+  if (token) headers.set('Authorization', 'Bearer ' + token)
   if (!headers.has('Accept')) headers.set('Accept', 'application/json')
   if (typeof options.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
@@ -32,22 +44,26 @@ export async function apiRequest(path, options = {}) {
 
   let response
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
+    response = await fetch(`${API_BASE_URL}${path}`, { ...request, headers })
   } catch (error) {
     if (options.signal?.aborted || error.name === 'AbortError') throw error
     throw new ApiError('Không kết nối được với API. Vui lòng thử lại.')
   }
 
   if (!response.ok) {
-    const body = response.status === 400 || response.status === 422
+    if (token && response.status === 401) session.end(true, token)
+    const body = problemDetails || [400, 401, 409, 422].includes(response.status)
       ? await response.json().catch(() => null)
       : null
     const fieldErrors = body?.fieldErrors && typeof body.fieldErrors === 'object' && !Array.isArray(body.fieldErrors)
       ? body.fieldErrors
       : undefined
-    const message = errorMessages[response.status]
+    const detail = typeof body?.detail === 'string' ? body.detail : undefined
+    const message = detail ?? errorMessages[response.status]
       ?? (response.status >= 500 ? 'Máy chủ đang gặp sự cố. Vui lòng thử lại.' : `Yêu cầu thất bại (HTTP ${response.status}).`)
-    throw new ApiError(message, { status: response.status, fieldErrors })
+    const code = typeof body?.code === 'string' ? body.code : undefined
+    const retryAfter = response.headers.get('Retry-After')
+    throw new ApiError(message, { status: response.status, fieldErrors, code, retryAfter })
   }
   if (response.status === 204) return null
 

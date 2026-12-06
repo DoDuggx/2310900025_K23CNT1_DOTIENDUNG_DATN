@@ -1,0 +1,39 @@
+# Local credentials and overrides
+.env
+.env.*
+!.env.example
+.local/
+*.dpapi.json
+application-local.yml
+application-local.yaml
+application-local.properties
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Dependencies, builds and runtime files
+node_modules/
+target/
+dist/
+coverage/
+.cache/
+*.log
+*.pid
+.idea/
+.vscode/
+.DS_Store
+*.iml
+
+# Local datasets, browser and test artifacts
+mysql-data/
+qa-artifacts/
+chrome-profile/
+playwright-report/
+test-results/
+*.dump
+*.sql.gz
+db-dump*.sql
+mysql-dump*.sql
+*.zip
+*.docx

@@ -1,0 +1,223 @@
+.chat-fab.nova-ai-launcher {
+  min-height: 48px;
+  font-size: 13px;
+}
+
+.chat-panel.nova-assistant {
+  width: min(448px, calc(100vw - 50px));
+  height: min(710px, calc(100vh - 108px));
+  height: min(710px, calc(100dvh - 108px));
+  border-radius: 16px;
+  overflow: hidden;
+  color: #1b2b40;
+}
+
+.chat-panel.nova-assistant.is-expanded {
+  width: min(720px, calc(100vw - 50px));
+  height: min(774px, calc(100vh - 108px));
+  height: min(774px, calc(100dvh - 108px));
+}
+
+.nova-assistant .chat-head {
+  flex: none;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.nova-assistant .chat-avatar {
+  flex: 0 0 39px;
+  width: 39px;
+  height: 39px;
+}
+
+.nova-assistant-heading { min-width: 0; }
+.nova-assistant-heading h2 { margin: 0; font: inherit; font-size: 16px; font-weight: 800; }
+.nova-assistant .nova-assistant-heading span { color: #d6deea; font-size: 11px; margin: 3px 0 0; }
+.nova-assistant .chat-head button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 36px;
+  border-radius: 6px;
+  color: #eef2f7;
+}
+.nova-assistant .chat-head button:hover:not(:disabled) { background: #263950; }
+.nova-assistant .chat-head button:disabled { opacity: .45; }
+
+.nova-assistant .chat-messages {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  padding: 14px;
+  gap: 14px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  background: #faf8f4;
+}
+
+.nova-assistant .chat-message { max-width: 100%; min-width: 0; flex: 0 0 auto; gap: 8px; }
+.nova-assistant .chat-message.assistant { width: 100%; }
+.nova-assistant .chat-message.user { max-width: 90%; }
+.nova-assistant .chat-message-icon { width: 29px; height: 29px; }
+.nova-ai-bubble {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #eae3d8;
+  border-radius: 3px 12px 12px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.nova-assistant .chat-message.user .nova-ai-bubble {
+  background: #eaf0f6;
+  border-color: #dce5ef;
+  border-radius: 12px 3px 12px 12px;
+}
+.nova-assistant .chat-message .nova-ai-copy {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2d3b4f;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.nova-assistant .nova-ai-copy + .nova-ai-copy { margin-top: 5px; }
+.nova-ai-provider { display: block; margin-bottom: 5px; color: #70512d; font-size: 11px; font-weight: 750; }
+.nova-ai-result-section { min-width: 0; margin-top: 13px; }
+.nova-ai-result-section h3 { color: #182840; font-size: 14px; margin: 0 0 8px; }
+.nova-ai-card-list { display: grid; gap: 8px; }
+.nova-assistant.is-expanded .nova-ai-card-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nova-ai-product { min-width: 0; border: 1px solid #ebe3d6; border-radius: 9px; padding: 10px; background: #fffcf7; }
+.nova-ai-product-main { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: start; }
+.nova-ai-product-image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: #f1eadf;
+  color: #846746;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.nova-ai-product-image img { width: 100%; height: 100%; object-fit: cover; }
+.nova-ai-product-info { display: grid; gap: 3px; font-size: 12px; }
+.nova-ai-product-info h4 { margin: 0; font-size: 13px; line-height: 1.35; color: #182840; }
+.nova-ai-product-info strong { font-size: 14px; }
+.nova-ai-for-device { color: #526173; }
+.nova-ai-product-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nova-ai-product-actions > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid #ddd2c2;
+  border-radius: 5px;
+  color: #24334a;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.nova-ai-product-actions button { background: var(--navy); border-color: var(--navy); color: #fff; }
+.nova-ai-product-actions button:hover:not(:disabled) { background: #30435e; }
+.nova-ai-product-actions button:disabled { opacity: .51; cursor: default; }
+.nova-ai-restriction { display: block; margin-top: 6px; color: #586377; font-size: 11px; }
+.nova-ai-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 7px;
+  padding: 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.nova-ai-feedback svg { flex: none; }
+.nova-ai-feedback.success { background: #e9f4ee; color: #1f553a; }
+.nova-ai-feedback.error { background: #fbebea; color: #912d2b; }
+.nova-ai-feedback a { color: inherit; text-decoration: underline; font-weight: 750; }
+
+.nova-ai-compat { display: grid; justify-items: start; gap: 5px; margin-top: 8px; font-size: 12px; line-height: 1.45; }
+.nova-ai-compat-label { border-radius: 20px; padding: 3px 8px; background: #f1eee9; color: #4e5969; font-weight: 750; }
+.nova-ai-compat-label.compatible { background: #e8f4ec; color: #28603e; }
+.nova-ai-compat-label.conditional { background: #f8ead7; color: #704817; }
+.nova-ai-compat-label.incompatible { background: #f9e7e5; color: #8b2929; }
+.nova-assistant .chat-message .nova-ai-compat p {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #344259;
+  font-size: inherit;
+  line-height: inherit;
+}
+.nova-ai-compat ul, .nova-ai-comparison-notes ul { margin: 0; padding-left: 18px; }
+.nova-ai-compat summary, .nova-ai-compat a { color: #514020; }
+.nova-ai-compat summary { cursor: pointer; font-weight: 750; }
+.nova-ai-compat a { text-decoration: underline; }
+.nova-ai-checks { border: 1px solid #ede3d3; border-radius: 8px; padding: 10px; background: #fdf9f1; }
+.nova-ai-checks h3 { margin-bottom: 5px; }
+
+.nova-ai-table-scroll { width: 100%; max-width: 100%; overflow: auto; border: 1px solid #e2d9cc; border-radius: 7px; }
+.nova-ai-table { width: 100%; border-collapse: separate; border-spacing: 0; color: #27374e; font-size: 12px; line-height: 1.4; }
+.nova-ai-table th, .nova-ai-table td { min-width: 142px; padding: 7px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid #eee8e0; }
+.nova-ai-table thead th { color: #fff; background: #23354d; }
+.nova-ai-table th:first-child { min-width: 94px; position: sticky; left: 0; border-right: 1px solid #e1d9cf; }
+.nova-ai-table tbody th { background: #f7f3eb; color: #3c4656; }
+.nova-ai-table .is-priority td, .nova-ai-table .is-priority th { background: #fbf1e2; }
+.nova-ai-table td.is-missing { color: #637086; }
+.nova-ai-table tr:last-child td, .nova-ai-table tbody tr:last-child th { border-bottom: 0; }
+.nova-ai-comparison-notes { display: grid; gap: 5px; margin-top: 8px; color: #455269; font-size: 12px; line-height: 1.45; }
+.nova-ai-comparison-notes strong { color: #21334d; }
+
+.nova-assistant .chat-typing {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 36px;
+  color: #52627a;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.nova-assistant .nova-ai-query-error { color: #8c2828; }
+.nova-ai-spinner {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border: 2px solid #dfd1bd;
+  border-top-color: #21405e;
+  border-radius: 50%;
+  animation: nova-spin 750ms linear infinite;
+}
+@keyframes nova-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nova-ai-spinner { animation: none; } }
+.nova-assistant .chat-suggestions { padding: 6px 12px; flex: none; overflow: auto; background: #fff; }
+.nova-assistant .chat-suggestions button { min-height: 32px; font-size: 11px; font-weight: 700; color: #654a30; }
+.nova-assistant .chat-suggestions button:disabled { opacity: .5; }
+.nova-assistant .chat-input { min-width: 0; flex: none; padding: 8px 12px 11px; }
+.nova-assistant .chat-input input { font-size: 14px; border-radius: 6px; }
+.nova-assistant .chat-input button { flex: 0 0 42px; min-height: 42px; border-radius: 6px; }
+.nova-assistant :is(a, button, summary, input, [tabindex]):focus-visible, .nova-ai-launcher:focus-visible {
+  outline: 2px solid #a16d32;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .chat-panel.nova-assistant, .chat-panel.nova-assistant.is-expanded {
+    inset: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px;
+    width: auto;
+    height: auto;
+    border-radius: 12px;
+  }
+  .chat-fab.nova-ai-launcher.is-open, .nova-assistant .chat-head .nova-expand-chat { display: none; }
+  .nova-assistant .chat-head { padding: 10px 12px; }
+  .nova-assistant .chat-head button { height: 42px; flex-basis: 40px; }
+  .nova-assistant .chat-messages { padding: 10px; scrollbar-gutter: auto; }
+  .nova-assistant .chat-message-icon { width: 24px; height: 24px; }
+  .nova-ai-bubble { padding: 9px; }
+  .nova-assistant.is-expanded .nova-ai-card-list { grid-template-columns: minmax(0, 1fr); }
+  .nova-assistant .chat-input input { font-size: 16px; }
+  .nova-ai-product-actions > * { min-height: 42px; }
+}
