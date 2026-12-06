@@ -6,6 +6,7 @@ import { subscribeDemoProducts } from '../data/demoCatalog'
 import { isDemoMode } from '../services/apiClient'
 import { getProductByRoute, getProductPage } from '../services/productService'
 import { useCartStore } from '../store/useCartStore'
+import { useCustomerCartAction } from '../hooks/useCustomerCartAction'
 import { formatCurrency } from '../utils/format'
 
 export default function ProductPage() {
@@ -81,8 +82,16 @@ function ProductDetails({ product, related }) {
   const maxQuantity = Math.max(0, product.stockQty - inCart)
   const selectedQuantity = Math.min(quantity, Math.max(1, maxQuantity))
 
-  const add = (buy = false) => {
-    if (!maxQuantity || !addItem(product, selectedQuantity)) return
+  const [busy, setBusy] = useState(false)
+  const [cartError, setCartError] = useState('')
+  const canAdd = useCustomerCartAction()
+  const add = async (buy = false) => {
+    if (!maxQuantity || busy || !canAdd()) return
+    setBusy(true)
+    const success = await addItem(product, selectedQuantity)
+    setBusy(false)
+    setCartError(success ? '' : useCartStore.getState().error || '')
+    if (!success) return
     setAdded(true)
     if (buy) navigate('/gio-hang')
   }
@@ -116,6 +125,7 @@ function ProductDetails({ product, related }) {
             <button className="button button-gold buy-detail" onClick={() => add(true)} disabled={!maxQuantity}>Mua ngay <ArrowRight size={16}/></button>
             <button className="detail-heart" aria-label="Yêu thích"><Heart/></button>
           </div>
+          {cartError && <p role="alert" className="form-submit-error">{cartError}</p>}
           <p className="detail-note"><Check size={14}/> {isDemoMode ? 'Giá và tồn kho trong bản demo là dữ liệu minh họa.' : 'Giá và tồn kho sẽ được kiểm tra lại khi đặt hàng.'}</p>
         </div>
       </div>

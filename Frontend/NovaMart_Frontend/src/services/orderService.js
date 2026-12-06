@@ -1,74 +1,73 @@
 import { apiRequest, isDemoMode } from './apiClient'
+import { useAuthStore } from '../store/useAuthStore'
 
-const attemptKey = 'novamart-order-attempt-v1'
-let currentAttempt
+const attempts = new Map()
 
-function orderAttempt() {
-  if (currentAttempt) return currentAttempt
-  try {
-    const saved = sessionStorage.getItem(attemptKey)
-    if (/^[a-f0-9]{32}$/.test(saved || '')) currentAttempt = saved
-  } catch {
-    // The in-memory token still covers retries on this page.
-  }
-  if (currentAttempt) return currentAttempt
-
-  currentAttempt = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-    (byte) => byte.toString(16).padStart(2, '0')).join('')
-  try { sessionStorage.setItem(attemptKey, currentAttempt) } catch { /* Storage may be unavailable. */ }
-  return currentAttempt
+export function orderItems(items) {
+  return items.map(({ id, quantity }) => ({ productId: String(id), quantity }))
 }
 
-function clearAttempt(key) {
-  if (currentAttempt !== key) return
-  currentAttempt = undefined
-  try { sessionStorage.removeItem(attemptKey) } catch { /* Storage may be unavailable. */ }
-}
-
-function validOrderId(id) {
-  return (Number.isSafeInteger(id) && id > 0) || (typeof id === 'string' && id.trim())
+export function quoteOrder(items, voucherCode, signal) {
+  return apiRequest('/checkout/quote', {
+    method: 'POST', authenticated: true, signal,
+    body: JSON.stringify({ items: orderItems(items), voucherCode }),
+  })
 }
 
 export async function createOrder(payload) {
   if (isDemoMode) {
-    const id = `NM-DEMO-${Date.now()}`
-    return { id, demo: true, orderCode: id, status: 'PENDING_BACKEND' }
+    const id = 'NM-DEMO-' + Date.now()
+    return { id, demo: true, orderCode: id }
   }
 
-  const key = orderAttempt()
+  const owner = useAuthStore.getState().user?.id
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)))
+  const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  const keyName = 'novamart-order-v3:' + owner + ':' + hash
+  let key = attempts.get(keyName)
+  try { key ||= sessionStorage.getItem(keyName) } catch { /* Retry in this tab using memory. */ }
+  if (!key) key = crypto.randomUUID()
+  attempts.set(keyName, key)
+  try { sessionStorage.setItem(keyName, key) } catch { /* In-memory retry. */ }
+
+  function clearAttempt() {
+    attempts.delete(keyName)
+    try { sessionStorage.removeItem(keyName) } catch { /* In-memory retry. */ }
+  }
+
   try {
     const order = await apiRequest('/orders', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': key },
-      body: JSON.stringify(payload),
+      method: 'POST', authenticated: true, headers: { 'Idempotency-Key': key }, body: JSON.stringify(payload),
     })
-    if (!validOrderId(order?.id)) throw new Error('Hệ thống chưa trả mã định danh đơn hàng.')
-    clearAttempt(key)
-    return {
-      id: order.id,
-      orderCode: typeof order.orderCode === 'string' ? order.orderCode : undefined,
-      totalAmount: Number.isSafeInteger(order.totalAmount) && order.totalAmount >= 0 ? order.totalAmount : undefined,
-      demo: false,
-    }
+    if (!order?.id) throw new Error('Hệ thống chưa trả mã định danh đơn hàng.')
+    clearAttempt()
+    return order
   } catch (error) {
-    if ([400, 422].includes(error.status)) clearAttempt(key)
+    if ([400, 409, 422].includes(error.status)) clearAttempt()
     throw error
   }
 }
 
-export async function initiatePayment(payload) {
-  if (isDemoMode) return { status: 'unavailable' }
-  const response = await apiRequest('/payments/initiate', { method: 'POST', body: JSON.stringify(payload) })
-  if (response?.status === 'UNAVAILABLE') return { status: 'unavailable' }
-  if (response?.status !== 'PENDING') throw new Error('Hệ thống chưa trả trạng thái khởi tạo thanh toán hợp lệ.')
-  let url
-  try {
-    url = new URL(response?.paymentUrl)
-  } catch {
-    throw new Error('Hệ thống chưa trả liên kết thanh toán hợp lệ.')
-  }
-  if (url.origin !== 'https://sandbox.vnpayment.vn' || url.pathname !== '/paymentv2/vpcpay.html' || url.username || url.password) {
-    throw new Error('Liên kết thanh toán không thuộc VNPay Sandbox.')
-  }
-  return { status: 'ready', paymentUrl: url.href }
+export function listOrders(page, signal) {
+  return apiRequest('/orders?page=' + page, { authenticated: true, signal })
+}
+
+export function getOrder(id, signal) {
+  return apiRequest('/orders/' + encodeURIComponent(id), { authenticated: true, signal })
+}
+
+export function cancelOrder(id) {
+  return apiRequest('/orders/' + encodeURIComponent(id) + '/cancel', { method: 'POST', authenticated: true })
+}
+
+export function initiatePayment(orderId) {
+  return apiRequest('/payments/initiate', {
+    method: 'POST', authenticated: true, body: JSON.stringify({ orderId, provider: 'SIMULATED' }),
+  })
+}
+
+export function simulatePayment(id, outcome) {
+  return apiRequest('/payments/' + encodeURIComponent(id) + '/simulate', {
+    method: 'POST', authenticated: true, body: JSON.stringify({ outcome }),
+  })
 }

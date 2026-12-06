@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
+import { isDemoMode } from '../services/apiClient'
+import { useAccountCart } from './useAccountCart'
 
 const voucherRates = { NOVA10: 0.1, TECH5: 0.05 }
 const hasVoucher = (code) => Object.hasOwn(voucherRates, code)
@@ -53,7 +55,7 @@ export function getCartTotals(items, voucher) {
   return { subtotal, discount, shipping, total: subtotal - discount + shipping }
 }
 
-export const useCartStore = create(persist((set, get) => ({
+const useDemoCart = create(persist((set, get) => ({
   items: [],
   voucher: null,
   applyVoucher: (input) => {
@@ -110,3 +112,5 @@ export const useCartStore = create(persist((set, get) => ({
   partialize: ({ items, voucher }) => ({ items, voucher }),
   merge: (saved, current) => ({ ...current, ...restoreCart(saved) }),
 }))
+
+export const useCartStore = isDemoMode ? useDemoCart : useAccountCart

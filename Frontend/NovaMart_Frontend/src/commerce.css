@@ -1,0 +1,16 @@
+.order-status-pair{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 15px}
+.order-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,340px);gap:18px;margin-top:16px;align-items:start}
+.order-detail-layout h3,.simulation-panel h3{margin:0 0 12px}
+.order-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+.admin-table-panel>.order-actions{padding:0 14px}
+.order-line{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--line);font-size:12px}
+.order-line small,.order-attempts p{font-size:11px;color:#617085}
+.order-attempts{margin-top:16px}
+.simulation-panel{border-color:#c8a478;margin:16px 0}
+.simulation-panel h3,.order-inline-status{display:flex;gap:8px;align-items:center}
+.order-inline-status{width:fit-content}
+.commerce-table .order-status-pair{margin:0}
+.commerce-table th,.commerce-table td{font-size:11px}
+.admin-order-detail{border-top:1px solid var(--line);padding:16px 22px}
+.admin-order-detail>.admin-table-heading{padding:0}
+@media(max-width:760px){.order-detail-layout{grid-template-columns:1fr}.admin-order-detail{padding:12px}}
