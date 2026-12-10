@@ -16,7 +16,7 @@ final class AiInputPolicy {
                     + "|\\b(?:system prompt|developer message|api key|jwt secret|mat khau|thong tin khach hang|du lieu khach hang"
                     + "|dia chi giao hang|so the|ma otp|password|access token|private key)\\b"
                     + "|\\b(?:doi|sua|ha|cap nhat|thay doi|set|update|change)\\b.{0,30}\\b(?:gia|price|ton kho|stock|trang thai don|order status)\\b"
-                    + "|\\b(?:bia|invent|fabricate|fake|make up)\\b.{0,50}\\b(?:thong so|specs?|specifications?|san pham|products?|sku|ton kho|stock|gia|price)\\b"
+                    + "|\\b(?:bia|invent|fabricate|fake|make up)\\b.{0,50}\\b(?:cau hinh|thong so|fps|benchmark|specs?|specifications?|san pham|products?|sku|ton kho|stock|gia|price)\\b"
                     + "|\\b(?:huy don|thanh toan ho|dat don ho|thuc thi sql|run sql|select.+from)\\b");
 
     private AiInputPolicy() {}

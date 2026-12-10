@@ -15,19 +15,21 @@ const replyLabels = {
   novamart: 'Thông tin từ NovaMart',
 }
 const suggestions = [
-  ['So sánh laptop', 'So sánh MacBook Pro và ASUS ROG Zephyrus G16.'],
+  ['So sánh laptop', 'So sánh APL-MBP14-M4P và ASU-ROG-G16.'],
   ['So sánh điện thoại', 'So sánh iPhone 16 Pro Max với Samsung Galaxy S25 Ultra.'],
   ['Tìm phụ kiện', 'Gợi ý chuột và bàn phím tương thích với MacBook.'],
   ['Theo ngân sách', 'Tư vấn laptop lập trình dưới 50 triệu đồng.'],
 ]
 
 function conversationContext(messages) {
-  const recent = messages.toReversed()
+  const reset = messages.findLastIndex((item) => item.conversation?.reset)
+  const scoped = messages.slice(Math.max(0, reset - 1))
+  const recent = scoped.toReversed()
   const deviceProductId = recent.find((item) => item.conversation)?.conversation.deviceProductId ?? null
   const accessoryProductIds = recent.find((item) => item.accessories?.some((accessory) =>
     accessory.deviceProductId === deviceProductId))?.accessories.map((accessory) => accessory.accessoryProductId) ?? []
   return {
-    recentUserMessages: messages.filter((item) => item.role === 'user').slice(-3).map((item) => item.text),
+    recentUserMessages: scoped.filter((item) => item.role === 'user').slice(-3).map((item) => item.text),
     productIds: [...new Set(recent.flatMap((item) =>
       item.products?.filter(isAiProduct).map((product) => product.id) ?? []))].slice(0, 5),
     comparisonProductIds: recent.find((item) => item.comparison?.rows?.some((row) =>
@@ -35,6 +37,25 @@ function conversationContext(messages) {
     accessoryProductIds,
     deviceProductId,
   }
+}
+
+function choicesFor(item) {
+  if (!Array.isArray(item?.choices)) return []
+  return item.choices.filter((group) => Array.isArray(group.items) && group.items.length
+    && ['compare', 'choose', 'price', 'stock', 'compatibility'].includes(group.action)
+    && group.items.every((entry) => /^[\p{L}\p{N}][\p{L}\p{N}._-]{0,63}$/u.test(entry.sku)
+      && typeof entry.name === 'string' && Number.isSafeInteger(entry.price)))
+}
+
+const normalizeChoice = (text) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+
+function identifyChoice(question, groups) {
+  const options = groups.flatMap((group, index) => group.items.map((item) => ({ group: index, item })))
+  const number = question.match(/^(?:mẫu |số |chọn (?:mẫu |số )?)?([1-9]\d?)\.?$/iu)
+  if (number) return options[Number(number[1]) - 1]
+  const text = normalizeChoice(question).replace(/^(?:toi |minh |em )?chon /, '').replace(/[.!?]$/, '')
+  const matches = options.filter(({ item }) => [item.name, item.sku].some((name) => normalizeChoice(name) === text))
+  return matches.length === 1 ? matches[0] : undefined
 }
 
 export default function ChatWidget() {
@@ -45,6 +66,7 @@ export default function ChatWidget() {
   const [error, setError] = useState('')
   const [messages, setMessages] = useState([welcome])
   const [feedback, setFeedback] = useState({})
+  const [selectedChoices, setSelectedChoices] = useState({})
   const [pendingIds, setPendingIds] = useState(() => new Set())
   const authPending = useAuthStore((state) => state.pending)
   const admin = useAuthStore((state) => state.user?.role === 'ADMIN')
@@ -99,6 +121,7 @@ export default function ChatWidget() {
       const result = await askNovaAssistant(message, { signal: request.signal, context: conversationContext(messages) })
       if (!request.signal.aborted) {
         setMessages((items) => [...items, { ...result, role: 'assistant', text: result.reply }])
+        setSelectedChoices({})
       }
     } catch (failure) {
       if (!request.signal.aborted) {
@@ -112,6 +135,32 @@ export default function ChatWidget() {
       requestRef.current = null
       if (!request.signal.aborted) setBusy(false)
     }
+  }
+
+  const activeChoices = choicesFor(messages.at(-1))
+  const selectChoice = (group, item) => {
+    const chosen = { ...selectedChoices, [group]: item }
+    const ready = activeChoices.map((entry, index) => chosen[index] ?? (entry.items.length === 1 ? entry.items[0] : null))
+    if (ready.some((entry) => !entry)) {
+      setSelectedChoices(chosen)
+      setInput('')
+      return
+    }
+    const sku = ready[0].sku
+    const message = {
+      compare: () => 'So sánh ' + ready.map((entry) => entry.sku).join(' và ') + '.',
+      compatibility: () => 'Gợi ý phụ kiện tương thích với ' + sku + '.',
+      price: () => sku + ' giá bao nhiêu?',
+      stock: () => sku + ' còn hàng không?',
+      choose: () => 'Tôi chọn ' + sku + '.',
+    }[activeChoices[group].action]()
+    void send(message)
+  }
+
+  const submit = () => {
+    const choice = identifyChoice(input.trim(), activeChoices)
+    if (choice) selectChoice(choice.group, choice.item)
+    else void send()
   }
 
   const addProduct = async (product, index) => {
@@ -154,6 +203,7 @@ export default function ChatWidget() {
     setInput('')
     setError('')
     setFeedback({})
+    setSelectedChoices({})
     inputRef.current?.focus({ preventScroll: true })
   }
 
@@ -185,6 +235,22 @@ export default function ChatWidget() {
             {item.provider && <span className="nova-ai-provider">{replyLabels[item.provider]}</span>}
             {item.role === 'assistant' ? <AiMessageDetails item={item} index={index} cart={cart}
               onAdd={addProduct} onNavigate={() => setOpen(false)}/> : <p className="nova-ai-copy">{item.text}</p>}
+            {index === messages.length - 1 && activeChoices.length > 0 &&
+              <div className="nova-ai-choices" aria-label="Chọn mẫu sản phẩm">
+                {activeChoices.map((group, groupIndex) => <fieldset key={groupIndex}>
+                  <legend>{group.label}</legend>
+                  {group.items.map((option, optionIndex) => {
+                    const ordinal = activeChoices.slice(0, groupIndex).reduce((n, earlier) => n + earlier.items.length, 0) + optionIndex + 1
+                    return <button key={option.id} type="button" disabled={busy}
+                      aria-pressed={selectedChoices[groupIndex]?.id === option.id}
+                      onClick={() => selectChoice(groupIndex, option)}>
+                      <strong>{ordinal}. {option.name}</strong>
+                      <span>{formatCurrency(option.price)} · {option.stockQty > 0 ? 'Còn hàng' : 'Tạm hết hàng'}</span>
+                      {option.facts?.length > 0 && <small>{option.facts.join(' · ')}</small>}
+                    </button>
+                  })}
+                </fieldset>)}
+              </div>}
           </div>
         </div>)}
         {busy && <div className="chat-typing" role="status"><span className="nova-ai-spinner" aria-hidden="true"/>Nova đang tìm câu trả lời…</div>}
@@ -195,7 +261,7 @@ export default function ChatWidget() {
           {label}
         </button>)}
       </div>}
-      <form className="chat-input" onSubmit={(event) => { event.preventDefault(); send() }}>
+      <form className="chat-input" onSubmit={(event) => { event.preventDefault(); submit() }}>
         <input ref={inputRef} value={input} maxLength={2000} onChange={(event) => setInput(event.target.value)}
           placeholder="Nhập nhu cầu của bạn…" aria-label="Câu hỏi cho Nova"/>
         <button type="submit" disabled={!input.trim() || busy} aria-label={error ? 'Gửi lại' : 'Gửi'} title={error ? 'Gửi lại' : 'Gửi'}>

@@ -58,6 +58,32 @@ class GeminiClientTest {
     }
 
     @Test
+    void structuredRecommendationIsBoundToCandidateIdsAndAvailableEvidence() throws Exception {
+        server.expect(requestTo(URL))
+                .andExpect(jsonPath("$.generationConfig.responseJsonSchema.properties.productIds.items.enum[0]").value("1"))
+                .andExpect(jsonPath("$.generationConfig.responseJsonSchema.properties.evidenceKeys.items.enum[0]").value("ram"))
+                .andRespond(withSuccess(envelope("""
+                        {"status":"answered","focus":"recommendation","productIds":["1"],"framing":"priorities","evidenceKeys":["ram"]}
+                        """), MediaType.APPLICATION_JSON));
+        var plan = client(TEST_KEY, "gemini-test").select(Map.of("candidateIds", List.of("1"),
+                "availableEvidenceKeys", List.of("ram")));
+        assertThat(plan.framing()).isEqualTo("priorities");
+        assertThat(plan.evidenceKeys()).containsExactly("ram");
+        server.verify();
+    }
+
+    @Test
+    void recommendationRejectsAnInventedEvidenceKey() throws Exception {
+        server.expect(requestTo(URL)).andRespond(withSuccess(envelope("""
+                {"status":"answered","focus":"recommendation","productIds":["1"],"framing":"priorities","evidenceKeys":["fps"]}
+                """), MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client(TEST_KEY, "gemini-test").select(Map.of("candidateIds", List.of("1"),
+                "availableEvidenceKeys", List.of("ram")))).isInstanceOfSatisfying(AiException.class,
+                error -> assertThat(error.reason()).isEqualTo(Reason.INVALID_RESPONSE));
+        server.verify();
+    }
+
+    @Test
     void rejectsMissingKeyOrModelBeforeSendingRequest() {
         assertFailure(client("", "gemini-test"), Reason.NOT_CONFIGURED);
         assertFailure(client(TEST_KEY, ""), Reason.MODEL_UNAVAILABLE);

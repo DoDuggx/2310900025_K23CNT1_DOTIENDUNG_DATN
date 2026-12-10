@@ -29,7 +29,7 @@ public class AiCatalogSearch {
     private static final Pattern BUDGET = Pattern.compile(
             "(?<![a-z0-9])(?:(duoi|thap hon|khong qua|toi da|tro xuong|toi|tam|khoang|ngan sach|budget|under|up to)\\s+)?"
                     + "(\\d{1,3}(?:[., ]\\d{3})+|\\d+(?:[.,]\\d{1,2})?)"
-                    + "[ \\t]*(trieu|tr|k|dong|vnd|₫|đ)?(?![a-z0-9])");
+                    + "[ \\t]*(trieu|tr|cu|k|dong|vnd|₫|đ)?(?![a-z0-9])");
     private static final Pattern FOLLOW_UP = Pattern.compile(
             "\\b(?:no|nay|do|cai do|mau do|mau nay|chung|ca hai|san pham tren|con hang khong|gia bao nhieu)\\b");
     private static final Set<String> COMMON_WORDS = Set.of(
@@ -53,10 +53,12 @@ public class AiCatalogSearch {
             Map.entry("pin du phong", Set.of("power-bank", "accessory")),
             Map.entry("dong ho", Set.of("wearable")),
             Map.entry("phu kien", Set.of("accessory", "keyboard", "mouse", "power-bank")));
-    private static final Map<String, Set<String>> NEEDS = Map.of(
-            "lap trinh", Set.of("laptop", "gaming"), "hoc tap", Set.of("laptop", "gaming"),
-            "do hoa", Set.of("laptop", "gaming"), "choi game", Set.of("gaming", "laptop"),
-            "van phong", Set.of("laptop", "workstation", "monitor"));
+    private static final Set<String> LAPTOPS = Set.of("laptop", "gaming");
+    private static final Pattern LAPTOP_NEED = Pattern.compile(
+            "\\b(?:lap trinh|hoc tap|dai hoc|sinh vien|cntt|do hoa|thiet ke|dung video|edit video|van phong|di chuyen)\\b");
+    private static final Pattern GAMING = Pattern.compile("\\b(?:choi game|gaming|valorant|gta|choi tro choi)\\b");
+    private static final Pattern PHONE_NEED = Pattern.compile("\\b(?:chup anh|quay phim)\\b");
+    private static final Pattern APPROXIMATE = Pattern.compile("\\b(?:tam|khoang|gan)\\s+\\d");
 
     private final ProductRepository products;
 
@@ -68,20 +70,22 @@ public class AiCatalogSearch {
         String normalized = AiInputPolicy.normalize(message);
         var budget = budget(normalized);
         String question = words(withoutMoney(normalized));
-        var categories = new LinkedHashSet<String>();
+        var categories = categories(question);
         String residual = question;
-        for (var group : List.of(CATEGORY_ALIASES, NEEDS)) {
-            for (var alias : group.entrySet()) {
-                if (containsWords(question, alias.getKey())) {
-                    if (group == CATEGORY_ALIASES || categories.isEmpty()) categories.addAll(alias.getValue());
-                    residual = (" " + residual + " ").replace(" " + alias.getKey() + " ", " ").strip();
-                }
-            }
+        for (String alias : CATEGORY_ALIASES.keySet()) {
+            residual = (" " + residual + " ").replace(" " + alias + " ", " ").strip();
         }
+        residual = PHONE_NEED.matcher(GAMING.matcher(LAPTOP_NEED.matcher(residual).replaceAll(" ")).replaceAll(" ")).replaceAll(" ");
         var terms = terms(residual);
-        var identifiers = terms.stream().filter(term -> term.chars().anyMatch(Character::isDigit)).toList();
+        boolean needsAdvice = hasUseCase(question) || question.matches(".*\\b(?:tu van|goi y|can|muon mua|de su dung|man hinh dep|pin lau|mua cho)\\b.*");
+        boolean broad = !categories.isEmpty() && (needsAdvice || budget != null);
+        boolean gaming = GAMING.matcher(question).find() && categories.equals(LAPTOPS);
+        var identifiers = terms.stream().filter(term -> term.chars().anyMatch(Character::isDigit))
+                .filter(term -> !broad || term.chars().anyMatch(Character::isLetter)).toList();
         var exactOrPossible = terms.isEmpty() && categories.isEmpty() ? List.<ProductResponse>of()
                 : search(terms, categories).stream().filter(Product::isActive).map(ProductResponse::from).toList();
+        var brands = exactOrPossible.stream().map(p -> words(AiInputPolicy.normalize(p.brand()))).distinct()
+                .filter(brand -> !brand.isBlank() && containsWords(question, brand)).collect(Collectors.toSet());
         var named = exactOrPossible.stream().filter(p -> named(question, p)).toList();
         var exact = named.stream().filter(p -> question.contains("so sanh") || named.stream()
                 .noneMatch(other -> !other.id().equals(p.id()) && other.name().length() > p.name().length()
@@ -95,11 +99,15 @@ public class AiCatalogSearch {
         if (exact.isEmpty()) {
             exactOrPossible.stream()
                     .filter(p -> p.stockQty() > 0 && withinBudget(p, budget))
-                    .filter(p -> matches(p, terms, categories, identifiers))
+                    .filter(p -> matches(p, terms, categories, identifiers, broad))
+                    .filter(p -> !gaming || hasGraphicsEvidence(p))
+                    .filter(p -> brands.isEmpty() || brands.contains(words(AiInputPolicy.normalize(p.brand()))))
+                    .filter(p -> accessoryKindMatches(p, question, categories))
                     .sorted(Comparator.comparingInt((ProductResponse p) -> score(p, terms, categories)).reversed()
                             .thenComparingLong(ProductResponse::price).thenComparing(ProductResponse::id))
                     .forEach(p -> known.put(p.id(), p));
-            if (terms.isEmpty() && categories.isEmpty() && FOLLOW_UP.matcher(question).find()) {
+            if (known.isEmpty() && categories.isEmpty() && FOLLOW_UP.matcher(question).find()
+                    && (terms.isEmpty() || AiShoppingIntent.continues(question))) {
                 current(contextIds).values().stream().filter(p -> p.stockQty() > 0 && withinBudget(p, budget))
                         .forEach(p -> known.putIfAbsent(p.id(), p));
                 if (known.isEmpty() && !history.isEmpty()) {
@@ -110,6 +118,71 @@ public class AiCatalogSearch {
             }
         }
         return new Selection(known.values().stream().limit(maxCandidates).toList(), exactIds, budget);
+    }
+
+    private static Set<String> categories(String question) {
+        if (mentionsLaptop(question)) return LAPTOPS;
+        if (mentionsPhone(question)) return Set.of("phone");
+        var categories = new LinkedHashSet<String>();
+        CATEGORY_ALIASES.forEach((alias, group) -> {
+            if (containsWords(question, alias)) categories.addAll(group);
+        });
+        if (!categories.isEmpty()) return categories;
+        if (GAMING.matcher(question).find() || LAPTOP_NEED.matcher(question).find()) return LAPTOPS;
+        return PHONE_NEED.matcher(question).find() ? Set.of("phone") : Set.of();
+    }
+
+    static boolean hasShoppingTarget(String question) {
+        return !categories(words(question)).isEmpty();
+    }
+
+    static boolean hasPrimaryDevice(String question) {
+        String normalized = words(question);
+        return mentionsLaptop(normalized) || mentionsPhone(normalized);
+    }
+
+    static boolean hasExplicitCategory(String question) {
+        String normalized = words(question);
+        return hasPrimaryDevice(normalized) || CATEGORY_ALIASES.keySet().stream().anyMatch(alias -> containsWords(normalized, alias));
+    }
+
+    static boolean hasUseCase(String question) {
+        return LAPTOP_NEED.matcher(question).find() || GAMING.matcher(question).find() || PHONE_NEED.matcher(question).find();
+    }
+
+    static boolean approximate(String question) {
+        return APPROXIMATE.matcher(question).find();
+    }
+
+    static boolean gaming(String question) {
+        return GAMING.matcher(question).find();
+    }
+
+    static String deviceScope(String question) {
+        return categories(words(question)).equals(LAPTOPS) ? "laptop"
+                : categories(words(question)).equals(Set.of("phone")) ? "dien thoai" : "";
+    }
+
+    private static boolean mentionsLaptop(String question) {
+        return containsWords(question, "laptop") || containsWords(question, "may tinh xach tay") || containsWords(question, "macbook");
+    }
+
+    private static boolean mentionsPhone(String question) {
+        return containsWords(question, "dien thoai") || containsWords(question, "smartphone") || containsWords(question, "iphone");
+    }
+
+    private static boolean hasGraphicsEvidence(ProductResponse product) {
+        return product.specs() != null && product.specs().entrySet().stream()
+                .anyMatch(entry -> Set.of("gpu", "card do hoa").contains(AiInputPolicy.normalize(entry.getKey()))
+                        && entry.getValue() instanceof String value && !value.isBlank() && !AiInputPolicy.blocked(value));
+    }
+
+    private static boolean accessoryKindMatches(ProductResponse product, String question, Set<String> categories) {
+        if (!categories.contains("accessory") || categories.equals(LAPTOPS)) return true;
+        String text = catalogWords(product) + " " + words(AiInputPolicy.normalize(
+                product.description() == null ? "" : product.description()));
+        return (!containsWords(question, "chuot") || product.categoryId().equals("mouse") || containsWords(text, "chuot"))
+                && (!containsWords(question, "ban phim") || product.categoryId().equals("keyboard") || containsWords(text, "ban phim"));
     }
 
     public Map<String, ProductResponse> current(List<Long> ids) {
@@ -162,11 +235,11 @@ public class AiCatalogSearch {
                 || (sku.length() >= 4 && containsWords(question, sku));
     }
 
-    private static boolean matches(ProductResponse product, List<String> terms, Set<String> categories, List<String> identifiers) {
+    private static boolean matches(ProductResponse product, List<String> terms, Set<String> categories, List<String> identifiers, boolean broad) {
         String catalog = catalogWords(product);
         if (!identifiers.stream().allMatch(term -> containsWords(catalog, term))) return false;
         if (!categories.isEmpty() && !categories.contains(product.categoryId())) return false;
-        return terms.isEmpty() || terms.stream().anyMatch(term -> containsWords(catalog, term));
+        return broad || terms.isEmpty() || terms.stream().anyMatch(term -> containsWords(catalog, term));
     }
 
     private static int score(ProductResponse product, List<String> terms, Set<String> categories) {
@@ -212,7 +285,7 @@ public class AiCatalogSearch {
     }
 
     private static Long moneyValue(String digits, String unit) {
-        boolean millions = "trieu".equals(unit) || "tr".equals(unit);
+        boolean millions = "trieu".equals(unit) || "tr".equals(unit) || "cu".equals(unit);
         boolean thousands = "k".equals(unit);
         String number = digits.replace(" ", "");
         try {

@@ -193,9 +193,16 @@
 }
 @keyframes nova-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .nova-ai-spinner { animation: none; } }
-.nova-assistant .chat-suggestions { padding: 6px 12px; flex: none; overflow: auto; background: #fff; }
+.nova-assistant .chat-suggestions { padding: 6px 12px; flex: none; flex-wrap: wrap; overflow: visible; background: #fff; }
 .nova-assistant .chat-suggestions button { min-height: 32px; font-size: 11px; font-weight: 700; color: #654a30; }
 .nova-assistant .chat-suggestions button:disabled { opacity: .5; }
+.nova-ai-choices { display: grid; gap: 8px; margin-top: 10px; }
+.nova-ai-choices fieldset { min-width: 0; margin: 0; padding: 7px; border: 1px solid #e9dfcf; border-radius: 8px; }
+.nova-ai-choices legend { padding-inline: 4px; color: #654a30; font-size: 12px; }
+.nova-ai-choices button { display: grid; gap: 3px; width: 100%; min-height: 42px; padding: 8px 9px; border: 1px solid transparent; border-radius: 6px; background: #fffaf0; color: #22334c; text-align: left; }
+.nova-ai-choices button + button { margin-top: 5px; }
+.nova-ai-choices button[aria-pressed="true"] { border-color: #a16d32; background: #f6ead6; }
+.nova-ai-choices button :is(span, small) { font-size: 12px; line-height: 1.35; }
 .nova-assistant .chat-input { min-width: 0; flex: none; padding: 8px 12px 11px; }
 .nova-assistant .chat-input input { font-size: 14px; border-radius: 6px; }
 .nova-assistant .chat-input button { flex: 0 0 42px; min-height: 42px; border-radius: 6px; }

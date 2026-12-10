@@ -52,7 +52,7 @@ try {
             if (!$env:GEMINI_MODEL -and $gemini.Model) { $env:GEMINI_MODEL = $gemini.Model }
         }
         $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
-        $runtimeJar = '.local/runtime-' + [Guid]::NewGuid().ToString('N') + '.jar'
+        $runtimeJar = Join-Path $ProjectRoot ('.local/runtime-' + [Guid]::NewGuid().ToString('N') + '.jar')
         Copy-Item -LiteralPath 'target/novamart-backend-0.1.0-SNAPSHOT.jar' -Destination $runtimeJar
         try {
             & $java -jar $runtimeJar --debug=false

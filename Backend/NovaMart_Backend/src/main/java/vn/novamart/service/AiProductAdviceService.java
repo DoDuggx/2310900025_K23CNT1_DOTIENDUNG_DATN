@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import vn.novamart.dto.AiChatDtos.Accessory;
 import vn.novamart.dto.AiChatDtos.ChatContext;
 import vn.novamart.dto.AiChatDtos.ChatResponse;
+import vn.novamart.dto.AiChatDtos.ChoiceGroup;
 import vn.novamart.dto.AiChatDtos.Comparison;
 import vn.novamart.dto.AiChatDtos.ComparisonRow;
 import vn.novamart.dto.AiChatDtos.ConversationContext;
@@ -48,7 +49,19 @@ public class AiProductAdviceService {
     }
 
     public Optional<ChatResponse> tryChat(String message, List<String> history, ChatContext input) {
-        var intent = AiShoppingIntent.of(message, history, input != null && input.deviceProductId() != null);
+        var intent = AiShoppingIntent.of(message, history, input != null && input.deviceProductId() != null,
+                input != null && list(input.comparisonProductIds()).size() >= 2);
+        Long currentBudget = AiCatalogSearch.budget(intent.question());
+        if (intent.mode() == Mode.GENERAL && currentBudget != null && isBudgetOnly(intent.question())) {
+            var prior = history.reversed().stream().map(AiInputPolicy::normalize)
+                    .filter(previous -> !isBudgetOnly(previous)).findFirst()
+                    .map(previous -> AiShoppingIntent.of(previous, List.of(), false));
+            if (prior.isPresent() && prior.get().mode() == Mode.BUNDLE) {
+                var bundleIntent = prior.get();
+                return Optional.of(bundle(AiCatalogSearch.withoutMoney(bundleIntent.question()) + " " + message,
+                        bundleIntent, currentBudget, false));
+            }
+        }
         if (intent.mode() == Mode.GENERAL) return Optional.empty();
         var context = verifiedContext(input);
         Long budget = budget(intent, history);
@@ -59,14 +72,20 @@ public class AiProductAdviceService {
         return Optional.of(switch (intent.mode()) {
             case COMPARISON -> compare(message, intent, history, context, budget);
             case ACCESSORIES -> accessories(message, intent, history, context, budget);
+            case BUNDLE -> bundle(message, intent, budget, true);
             case CHOOSE -> choose(intent);
             case GENERAL -> throw new IllegalStateException("Expected grounded shopping intent");
         });
     }
 
+    private static boolean isBudgetOnly(String question) {
+        return AiCatalogSearch.budget(question) != null && !AiCatalogSearch.hasShoppingTarget(question)
+                && !AiCatalogSearch.hasUseCase(question);
+    }
+
     private ChatResponse choose(AiShoppingIntent intent) {
         var matches = catalog.resolveReference(intent.references().getFirst(), AiComparisonFacts::device);
-        if (matches.size() > 1) return local("needs_clarification", CLARIFY_MODEL, null, List.of());
+        if (matches.size() > 1) return choices(List.of(AiChatService.choiceGroup(intent.references().getFirst(), matches, "choose")));
         if (matches.isEmpty()) return local("no_matches", NO_PRODUCT, null, List.of());
         var device = matches.getFirst();
         return reply("Nova đã ghi nhận " + device.name() + " cho lượt tư vấn tiếp theo."
@@ -80,13 +99,27 @@ public class AiProductAdviceService {
         boolean accessoryPrices = intent.priceOnly() && intent.referToAccessories();
         if (intent.references().size() >= 2) {
             var chosen = new LinkedHashMap<String, ProductResponse>();
+            var groups = new ArrayList<ChoiceGroup>();
+            boolean ambiguous = false;
+            boolean missing = false;
             if (intent.references().size() > MAX_GROUP) return local("needs_clarification", "Bạn hãy chọn từ hai đến bốn mẫu để so sánh.", null, List.of());
             for (String reference : intent.references()) {
-                var matches = catalog.resolveReference(reference, item -> true);
-                if (matches.size() > 1) return local("needs_clarification", CLARIFY_MODEL, null, List.of());
-                if (matches.isEmpty()) return local("no_matches", NO_PRODUCT, null, List.of());
+                var matches = comparisonMatches(reference);
+                if (matches.isEmpty()) {
+                    missing = true;
+                    continue;
+                }
+                String label = AiShoppingIntent.word(reference, "laptop windows")
+                        ? "Laptop khác (kiểm tra hệ điều hành)" : reference;
+                groups.add(AiChatService.choiceGroup(label, matches, "compare"));
+                ambiguous |= matches.size() > 1;
                 chosen.put(matches.getFirst().id(), matches.getFirst());
             }
+            if (ambiguous) return choices(missing
+                    ? "Nova chưa xác định được một mẫu. Chọn trong danh sách và gửi thêm tên thiết bị muốn so sánh."
+                    : "Bạn chọn mẫu theo tên hoặc số thứ tự bên dưới nhé.", missing
+                    ? groups.stream().map(group -> new ChoiceGroup(group.label(), group.items(), "choose")).toList() : groups);
+            if (missing) return local("no_matches", NO_PRODUCT, null, List.of());
             items = List.copyOf(chosen.values());
         } else {
             if (intent.references().size() == 1
@@ -125,7 +158,7 @@ public class AiProductAdviceService {
         var decision = gemini.advise(input);
         if (decision.criteria().isEmpty() || !criterionKeys.containsAll(decision.criteria()) || !decision.accessoryProductIds().isEmpty()
                 || !decision.preferredProductId().isEmpty() && !purchasable.contains(decision.preferredProductId())) {
-            throw new AiException(Reason.INVALID_RESPONSE);
+            throw AiException.invalidResponse("comparison-business-validation");
         }
         items = reload(items);
         if (items.size() < 2) return local("no_matches", "Danh mục vừa thay đổi. Nova cần hai mẫu đang bán để so sánh.", null, List.of());
@@ -146,6 +179,14 @@ public class AiProductAdviceService {
         var intro = "Nova đối chiếu " + items.stream().map(ProductResponse::name).collect(Collectors.joining(" và ")) + ".";
         return reply(intro + "\n" + String.join("\n", notes), "gemini", "answered", items, comparison, List.of(), List.of(),
                 accessoryPrices ? context.deviceId() : null);
+    }
+
+    private List<ProductResponse> comparisonMatches(String reference) {
+        var matches = catalog.resolveReference(reference, item -> true);
+        if (!matches.isEmpty() || !AiShoppingIntent.word(reference, "laptop windows")) return matches;
+        return catalog.find("laptop", List.of(), List.of(), properties.maxCandidates()).products().stream()
+                .filter(p -> "laptop".equals(AiComparisonFacts.group(p)) && AiAccessoryCompatibility.safe(p) != null)
+                .filter(p -> !AiShoppingIntent.word(AiInputPolicy.normalize(p.name()), "macbook")).toList();
     }
 
     private static String preference(AiShoppingIntent intent, Long budget, String chosen, List<ProductResponse> items,
@@ -193,7 +234,7 @@ public class AiProductAdviceService {
     private ChatResponse accessories(String message, AiShoppingIntent intent, List<String> history,
                                      VerifiedContext context, Long budget) {
         var targets = referenceMatches(intent.question(), AiComparisonFacts::device);
-        if (targets.size() > 1) return local("needs_clarification", CLARIFY_DEVICE, null, List.of());
+        if (targets.size() > 1) return choices(List.of(AiChatService.choiceGroup("Thiết bị", targets, "compatibility")));
         var parts = DEVICE_SPLIT.split(intent.question(), 5);
         if (targets.isEmpty() && parts.length > 1
                 && AiCatalogSearch.hasReferenceTerms(AiShoppingIntent.referenceText(parts[parts.length - 1]))) {
@@ -219,7 +260,7 @@ public class AiProductAdviceService {
                 permitted);
         if (decision.accessoryProductIds().isEmpty() || !permitted.containsAll(decision.accessoryProductIds())
                 || !decision.criteria().isEmpty() || !decision.preferredProductId().isEmpty()) {
-            throw new AiException(Reason.INVALID_RESPONSE);
+            throw AiException.invalidResponse("compatibility-business-validation");
         }
         var current = compatibility.options(deviceId, accessoryId, kinds, budget, properties.maxCandidates());
         var fresh = current.eligible().stream().collect(Collectors.toMap(option -> option.product().id(), option -> option));
@@ -247,6 +288,53 @@ public class AiProductAdviceService {
         return reply("Phụ kiện có căn cứ cho " + current.device().name() + ".\n" + text, "gemini", "answered",
                 products, null, usable.stream().map(option -> option.relation().result()).toList(), List.of(), deviceId);
     }
+
+    private ChatResponse bundle(String message, AiShoppingIntent intent, Long budget, boolean reset) {
+        if (budget == null) {
+            return new ChatResponse("Bạn dự tính tối đa bao nhiêu cho cả thiết bị và phụ kiện?",
+                    "novamart", "needs_clarification", List.of(), null, List.of(), List.of(),
+                    new ConversationContext(null, reset));
+        }
+        var devices = catalog.find(message, List.of(), List.of(), properties.maxCandidates()).products().stream()
+                .filter(AiComparisonFacts::device).toList();
+        Bundle best = null;
+        for (var device : devices) {
+            var options = compatibility.options(device.id(), null, intent.accessoryKinds(), budget, properties.maxCandidates());
+            if (options.device() == null || options.device().stockQty() <= 0) continue;
+            var byKind = new LinkedHashMap<String, AiAccessoryCompatibility.Option>();
+            // Compatibility options are sorted by price.
+            options.eligible().forEach(option -> byKind.putIfAbsent(option.relation().kind(), option));
+            if (!byKind.keySet().containsAll(intent.accessoryKinds())) continue;
+            var selected = List.copyOf(byKind.values());
+            long total = options.device().price() + selected.stream().mapToLong(option -> option.product().price()).sum();
+            if (total <= budget && (best == null || total < best.total())) best = new Bundle(options.device(), selected, total);
+        }
+        if (best == null) {
+            return new ChatResponse("Nova chưa tìm được bộ còn hàng, có căn cứ tương thích và đáp ứng ngân sách này."
+                    + " Bạn muốn đổi một món hay điều chỉnh ngân sách?",
+                    "novamart", "no_matches", List.of(), null, List.of(), List.of(), new ConversationContext(null, reset));
+        }
+        var cards = new ArrayList<ProductCard>();
+        cards.add(ProductCard.from(best.device()));
+        best.options().forEach(option -> cards.add(ProductCard.from(option.product())));
+        return new ChatResponse("Nova tìm được một bộ đủ " + cards.size() + " món với tổng giá sản phẩm "
+                + vnd(best.total()) + " đ. Bạn có thể xem điều kiện tương thích và tự chọn từng món cần mua.",
+                "novamart", "answered", cards, null,
+                best.options().stream().map(option -> option.relation().result()).toList(), List.of(),
+                new ConversationContext(best.device().id(), reset), List.of(), best.total());
+    }
+
+    private static ChatResponse choices(List<ChoiceGroup> groups) {
+        return choices("Bạn chọn mẫu theo tên hoặc số thứ tự bên dưới nhé.", groups);
+    }
+
+    private static ChatResponse choices(String message, List<ChoiceGroup> groups) {
+        return new ChatResponse(message,
+                "novamart", "needs_clarification", List.of(), null, List.of(), List.of(),
+                new ConversationContext(null, true), groups, null);
+    }
+
+    private record Bundle(ProductResponse device, List<AiAccessoryCompatibility.Option> options, long total) {}
 
     private static ChatResponse noAccessory(AiAccessoryCompatibility.Options options, Long budget, String deviceId) {
         if (options.device() == null) return local("no_matches", NO_PRODUCT, null, List.of());

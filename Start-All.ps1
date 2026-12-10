@@ -19,10 +19,24 @@ $apiBase = "http://localhost:$BackendPort/api/v1"
 $site = "$frontOrigin/san-pham"
 $backendProbe = "http://127.0.0.1:$BackendPort/api/v1"
 $frontendProbe = "http://127.0.0.1:$FrontendPort"
+$runtimePrefix = Join-Path $backend '.local/runtime-'
+$viteScript = Join-Path $frontend 'node_modules/vite/bin/vite.js'
 
 function Test-ListeningPort([int]$Port) {
     $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
     return $Port -in $listeners.Port
+}
+
+function Test-WorkspaceListener([int]$Port, [string]$Executable, [string]$ExpectedPath) {
+    $listeners = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue
+    foreach ($listener in $listeners) {
+        $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)"
+        if ($owner.Name -eq $Executable -and $owner.CommandLine -and
+            $owner.CommandLine.IndexOf($ExpectedPath, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            return $true
+        }
+    }
+    return $false
 }
 
 function Test-NovaBackend {
@@ -75,8 +89,17 @@ try {
     if (!$locked) { throw 'Another Start-All run is still in progress.' }
 
     $mysql = Get-Service -Name MySQL80 -ErrorAction SilentlyContinue
-    if ($MySqlPort -eq 3306 -and (!$mysql -or $mysql.Status -ne 'Running')) {
-        throw 'MySQL80 is stopped or missing. Start the MySQL80 service in an administrator PowerShell and retry.'
+    if ($MySqlPort -eq 3306) {
+        if (!$mysql) { throw 'The MySQL80 service is missing.' }
+        if ($mysql.Status -eq 'Stopped') {
+            try { Start-Service -Name MySQL80 }
+            catch { throw 'Could not start MySQL80. Run Start-Service MySQL80 in administrator PowerShell and retry.' }
+        }
+        $mysql.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds($TimeoutSeconds))
+        $dbTimer = [Diagnostics.Stopwatch]::StartNew()
+        while (!(Test-ListeningPort $MySqlPort) -and $dbTimer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+            Start-Sleep -Milliseconds 500
+        }
     }
     if (!(Test-ListeningPort $MySqlPort)) {
         throw "MySQL is not listening on port $MySqlPort."
@@ -87,6 +110,12 @@ try {
 
     $backendRunning = Test-ListeningPort $BackendPort
     $frontendRunning = Test-ListeningPort $FrontendPort
+    if ($backendRunning -and !(Test-WorkspaceListener $BackendPort 'java.exe' $runtimePrefix)) {
+        throw "Port $BackendPort belongs to another process or workspace. Close the matching NovaMart launcher or choose another port."
+    }
+    if ($frontendRunning -and !(Test-WorkspaceListener $FrontendPort 'node.exe' $viteScript)) {
+        throw "Port $FrontendPort belongs to another process or workspace. Close the matching NovaMart launcher or choose another port."
+    }
     if ($backendRunning -and !(Test-NovaBackend)) {
         throw "Port $BackendPort is occupied and did not return the NovaMart catalog."
     }
@@ -115,7 +144,7 @@ try {
 
     if (!$frontendRunning) {
         $node = Get-Command node.exe -ErrorAction SilentlyContinue
-        if (!$node -or !(Test-Path -LiteralPath (Join-Path $frontend 'node_modules/vite/bin/vite.js') -PathType Leaf)) {
+        if (!$node -or !(Test-Path -LiteralPath $viteScript -PathType Leaf)) {
             throw 'Frontend needs Node.js and dependencies. Run npm.cmd ci in Frontend/NovaMart_Frontend.'
         }
     }
@@ -133,6 +162,7 @@ try {
             -RedirectStandardOutput (Join-Path $logDirectory 'backend.log') `
             -RedirectStandardError (Join-Path $logDirectory 'backend-error.log')
         Wait-NovaComponent 'Backend' ${function:Test-NovaBackend} $process $logDirectory
+        if (!(Test-WorkspaceListener $BackendPort 'java.exe' $runtimePrefix)) { throw "Unexpected Backend owner on $BackendPort." }
         Write-Host "Backend ready at $apiBase"
     } else {
         Write-Host "Reusing NovaMart Backend at $apiBase"
@@ -142,10 +172,11 @@ try {
         $env:VITE_API_BASE_URL = $apiBase
         $env:VITE_DEMO_MODE = 'false'
         $process = Start-Process $node.Source -WorkingDirectory $frontend -WindowStyle Hidden -PassThru `
-            -ArgumentList @('.\node_modules\vite\bin\vite.js','--host','127.0.0.1','--port',"$FrontendPort",'--strictPort') `
+            -ArgumentList @(('"' + $viteScript + '"'),'--host','127.0.0.1','--port',"$FrontendPort",'--strictPort') `
             -RedirectStandardOutput (Join-Path $logDirectory 'frontend.log') `
             -RedirectStandardError (Join-Path $logDirectory 'frontend-error.log')
         Wait-NovaComponent 'Frontend' ${function:Test-NovaFrontend} $process $logDirectory
+        if (!(Test-WorkspaceListener $FrontendPort 'node.exe' $viteScript)) { throw "Unexpected Frontend owner on $FrontendPort." }
     } else {
         Write-Host "Reusing NovaMart Frontend at $frontOrigin"
     }
