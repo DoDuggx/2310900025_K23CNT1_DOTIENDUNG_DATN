@@ -11,7 +11,7 @@ Ngày 12/12/2026, giờ Việt Nam. Bản QA bảo vệ dùng hai phương thứ
 | Backend QA | `http://127.0.0.1:8089` |
 | MySQL QA | `127.0.0.1:56519/novamart_week8_sepay`, kiểm thử tự động dùng `novamart_test_sepay` |
 | Môi trường SePay | `sandbox`, tài khoản giả lập MB Bank `0000000001`, webhook hiện có **NovaMart Payment Test** |
-| Bản chính | Frontend 5173, Backend 8080, MySQL 3306 ở Flyway V5, đã đối chiếu bằng truy vấn chỉ đọc |
+| Bản chính | [Frontend 5173](http://localhost:5173/san-pham), Backend 8080, MySQL 3306 Flyway V7, listener SePay Sandbox trên 8080 |
 
 ## Khởi động và demo
 
@@ -37,6 +37,9 @@ Ngày 12/12/2026, giờ Việt Nam. Bản QA bảo vệ dùng hai phương thứ
 
 ## Kiểm chứng và bàn giao
 
+- **Bản chính sau chuyển đổi.** Checkout Chrome chỉ có COD và SePay VietQR Test Mode. Đơn **16** trị giá **2.390.000 VND**, mã **NOVA542942**, được chốt từ webhook thật. CLI nhận HTTP 200 lúc 21:15:03. MySQL, CUSTOMER và ADMIN ghi `PAID`. [Checkout bản chính](13-main-checkout-two-methods.png) · [QR bản chính](14-main-qr-order16.png) · [CUSTOMER](15-main-customer-order16-paid.png) · [ADMIN](16-main-admin-order16-paid.png)
+- Tại Desktop, mở **NovaMart - SePay Test Mode**. Có thể chạy `Start-SePayDemo.ps1` từ workspace phát hành để dùng cổng 5173/8080 và listener Sandbox.
+
 - **Nghiệm thu trực tiếp của người dùng ngày 12/12/2026.** Đơn QA **3** gồm **3 ASUS ROG Zephyrus G16**, tổng **194.970.000 VND**, mã `NOVA906970`. Người thử ghi nhận một webhook thành công trong một lần gửi và giao diện CUSTOMER tự chuyển sang đã thanh toán. SePay CLI đối chiếu giao dịch tiền vào thành công lúc 20:53:39. MySQL QA ghi đúng một lượt `PAID` lúc 20:53:40.723208. Admin hiển thị **Đã thanh toán**, trạng thái xử lý đơn là **Chờ xác nhận**. [Ảnh Admin đơn 3](12-admin-order3-user-acceptance.png) · [Đối chiếu SePay, MySQL và Admin](SEPAY_USER_ACCEPTANCE_ORDER3.json)
 
 - Bản Checkout chỉ còn hai phương thức đã được kiểm tra trên Chrome. Đơn QA **2**, **2.390.000 VND**, chuyển từ `PENDING` sang `PAID` sau khi Backend nhận webhook SePay Sandbox qua CLI lúc 20:39:38. CUSTOMER và ADMIN đều hiển thị đã thanh toán. [Checkout hiện hành](08-checkout-two-methods.png) · [QR](09-qr-two-methods.png) · [CUSTOMER](10-customer-order2-paid.png) · [ADMIN](11-admin-order2-paid.png)
@@ -48,6 +51,6 @@ Minh chứng lần nghiệm thu đầu
 - Phát lại qua CLI lúc 20:27:32 trả HTTP 200. MySQL giữ một lượt thanh toán và thời điểm thanh toán ban đầu.
 - Minh chứng giao dịch Sandbox của phiên nghiệm thu đầu được giữ gồm [QR](02-qr-sepay-test.png), [CUSTOMER](03-customer-sepay-paid.png), [ADMIN](04-admin-sepay-paid.png), [giao dịch Test Mode đọc bằng CLI](05-sepay-cli-sandbox-transaction.png), [hai lần giao webhook](06-sepay-cli-delivery.png) và [MySQL PAID](07-mysql-order-paid.png).
 
-Môi trường QA sẵn sàng trình diễn. Nhánh chuẩn bị phát hành có launcher SePay chính, đối chiếu V5 → V7 và phương án phục hồi. Việc chuyển shortcut bản chính và áp dụng V7 lên MySQL chính cần được duyệt riêng. [Kế hoạch chuyển đổi và rollback](../../../../../../docs/handover/week8/SEPAY_CUTOVER.md)
+Bản chính cục bộ đã chuyển sang SePay Test Mode. Tệp `SEPAY_CUTOVER.md` trong gói ZIP ghi kết quả V5 → V7, bản sao lưu chốt và phương án phục hồi. [Kết quả chuyển đổi và rollback](../../../../../../docs/handover/week8/SEPAY_CUTOVER.md)
 
 [Kiến trúc và luồng thanh toán](SEPAY_ARCHITECTURE.md) · [Ma trận kiểm thử](SEPAY_TEST_RESULTS.md) · [Kiểm kê dung lượng](DISK_REVIEW.md)

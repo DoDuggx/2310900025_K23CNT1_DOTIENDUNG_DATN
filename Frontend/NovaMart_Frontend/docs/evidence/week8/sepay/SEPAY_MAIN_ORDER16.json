@@ -1,0 +1,10 @@
+﻿{
+    "mainOrderId":  16,
+    "bank":  "MBBank",
+    "account":  "0000000001",
+    "code":  "NOVA542942",
+    "amountVnd":  2390000,
+    "localTransactionTime":  "2026-12-12 21:15:02",
+    "webhookSuccess":  1,
+    "listener":  "21:15:03  payment_in   → http://127.0.0.1:8080/api/v1/payments/sepay/webhook   200   60ms"
+}

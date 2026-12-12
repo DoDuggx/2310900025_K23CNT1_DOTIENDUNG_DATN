@@ -1,5 +1,20 @@
 # Kết quả kiểm thử SePay
 
+## Kết quả trên bản chính 5173/8080
+
+| Ca | Quan sát |
+| --- | --- |
+| Flyway và dữ liệu | V7 được áp dụng sau khi xác minh bản sao V5 mới. Tất cả dữ liệu hiện hữu của 11 bảng khớp với bản phục hồi V5 |
+| Checkout và mã chuyển khoản | Chrome thấy đúng COD và SePay VietQR Test Mode. Đơn 16 có QR và mã `NOVA542942` |
+| Cấm tự chốt thanh toán | Hai route cũ trả HTTP 403, webhook thiếu chữ ký trả HTTP 401. Đơn 16 vẫn `PENDING` |
+| SePay Sandbox thực tế | CLI giao webhook đến 8080 và nhận HTTP 200. MySQL có đúng một lượt `PAID` trị giá 2.390.000 VND và có ID giao dịch |
+| CUSTOMER/ADMIN | CUSTOMER tự đổi sang Đã thanh toán. Admin cùng hiển thị Đã thanh toán |
+| Hồi quy | Maven verify 94/94 trên schema test, Frontend build thành công. Catalog 16 sản phẩm, 12 danh mục và chi tiết sản phẩm đọc được |
+| Gemini | Chrome mở Nova Assistant, cấu hình DPAPI trùng cấu hình cũ, Google Models API trả HTTP 200. Lượt sinh câu trả lời chưa được chạy |
+| Khởi động | Launcher dùng lại đúng Frontend 5173, Backend 8080 và listener SePay Sandbox hiện có |
+
+[Đối chiếu dữ liệu V7](MAIN-V7-PRESERVATION.json) · [Sandbox đơn 16](SEPAY_MAIN_ORDER16.json) · [MySQL đơn 16](MYSQL_MAIN_ORDER16_PAID.json) · [Kiểm tra hai route cũ](API_REJECTION_MAIN.json) · [Chrome và catalog](MAIN_SMOKE.json) · [Gemini metadata](GEMINI_MODEL_VERIFICATION.json)
+
 ## Bản bảo vệ với COD và SePay VietQR Test Mode
 
 | Ca | Quan sát |

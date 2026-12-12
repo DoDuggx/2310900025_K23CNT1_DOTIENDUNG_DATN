@@ -1,0 +1,14 @@
+﻿{
+    "flyway":  7,
+    "method":  "SEPAY_TEST",
+    "status":  "PAID",
+    "product":  "Logitech MX Master 3S – Graphite",
+    "quantity":  1,
+    "amountVnd":  2390000,
+    "mainOrderId":  16,
+    "orderStatus":  "PENDING",
+    "paidAtLocal":  "2026-12-12 21:15:03.952735",
+    "paymentCode":  "NOVA542942",
+    "attemptCount":  1,
+    "providerTransactionStored":  true
+}
