@@ -1,0 +1,7 @@
+{
+  "scope": "Git blobs reachable from local refs including origin/main and archived VNPay",
+  "objects": 1306,
+  "blobs": 437,
+  "binaries": 33,
+  "findings": []
+}
