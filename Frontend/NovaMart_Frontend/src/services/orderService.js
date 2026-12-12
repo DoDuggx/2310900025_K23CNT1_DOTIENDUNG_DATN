@@ -71,15 +71,3 @@ export function getOrder(id, signal) {
 export function cancelOrder(id) {
   return apiRequest('/orders/' + encodeURIComponent(id) + '/cancel', { method: 'POST', authenticated: true })
 }
-
-export function initiatePayment(orderId) {
-  return apiRequest('/payments/initiate', {
-    method: 'POST', authenticated: true, body: JSON.stringify({ orderId, provider: 'SIMULATED' }),
-  })
-}
-
-export function simulatePayment(id, outcome) {
-  return apiRequest('/payments/' + encodeURIComponent(id) + '/simulate', {
-    method: 'POST', authenticated: true, body: JSON.stringify({ outcome }),
-  })
-}

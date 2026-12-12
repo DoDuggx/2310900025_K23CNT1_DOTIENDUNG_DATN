@@ -117,11 +117,7 @@ export default function CheckoutPage() {
             {sePayEnabled && <label className={form.paymentMethod === 'SEPAY_TEST' ? 'selected' : ''}>
               <input type="radio" name="payment" checked={form.paymentMethod === 'SEPAY_TEST'} onChange={() => update('paymentMethod', 'SEPAY_TEST')}/>
               <span className="payment-icon"><CreditCard/></span>
-              <span><strong>Thanh toán chuyển khoản – SePay Test Mode</strong><small>Chỉ dùng tài khoản thử nghiệm.</small></span>
-            </label>}
-            {quote?.simulationEnabled && <label className={form.paymentMethod === 'SIMULATED' ? 'selected' : ''}>
-              <input type="radio" name="payment" checked={form.paymentMethod === 'SIMULATED'} onChange={() => update('paymentMethod', 'SIMULATED')}/>
-              <span className="payment-icon"><CreditCard/></span><span><strong>Thanh toán trực tuyến mô phỏng</strong><small>Chỉ dành cho môi trường thử nghiệm. Không phát sinh giao dịch tiền thật.</small></span>
+              <span><strong>Thanh toán chuyển khoản qua SePay (VietQR – Test Mode)</strong><small>Chỉ dùng tài khoản thử nghiệm. Không chuyển tiền thật.</small></span>
             </label>}
           </div>
         </section>

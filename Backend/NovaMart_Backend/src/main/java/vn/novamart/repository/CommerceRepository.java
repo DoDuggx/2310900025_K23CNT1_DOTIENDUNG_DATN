@@ -139,7 +139,7 @@ public class CommerceRepository {
             ) as payment_status from orders o
             """;
 
-    public OrderDetails details(long id, Long owner, boolean simulationEnabled) {
+    public OrderDetails details(long id, Long owner) {
         return sql.sql(WITH_PAYMENT + " where o.id=:id and (:owner is null or o.user_id=:owner)")
                 .param("id", id).param("owner", owner).query((rs, row) -> new OrderDetails(
                         rs.getString("id"), rs.getString("order_code"), OrderStatus.valueOf(rs.getString("status")),
@@ -147,7 +147,7 @@ public class CommerceRepository {
                         rs.getLong("discount_amount"), rs.getLong("shipping_fee"), rs.getLong("total_amount"),
                         rs.getString("voucher_code"), instant(rs, "created_at"), rs.getString("recipient_name"),
                         rs.getString("recipient_phone"), rs.getString("recipient_email"), rs.getString("shipping_address"),
-                        rs.getString("note"), orderLines(id), payments(id), simulationEnabled))
+                        rs.getString("note"), orderLines(id), payments(id)))
                 .optional().orElseThrow(CommerceRepository::orderNotFound);
     }
 
@@ -187,11 +187,6 @@ public class CommerceRepository {
     public List<Payment> payments(long orderId) {
         return sql.sql("select id,provider,amount,status,created_at from payments where order_id=? order by id desc")
                 .param(orderId).query(PAYMENT).list();
-    }
-
-    public long paymentOrderId(long paymentId) {
-        return sql.sql("select order_id from payments where id=?").param(paymentId).query(Long.class).optional()
-                .orElseThrow(() -> ApiException.notFound("Không tìm thấy giao dịch."));
     }
 
     private static final String SEPAY_ATTEMPTS = """

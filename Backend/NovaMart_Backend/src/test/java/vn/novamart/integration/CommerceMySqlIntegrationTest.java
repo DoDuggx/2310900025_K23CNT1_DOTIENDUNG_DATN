@@ -149,25 +149,39 @@ class CommerceMySqlIntegrationTest {
     }
 
     @Test
-    void simulatesFailureRetryAndSuccessWithoutDuplicateAttempts() {
-        long product = product(2_400_000, 2, true);
-        String id = order(product, 1, "SIMULATED", UUID.randomUUID().toString(), customer, HttpStatus.CREATED)
-                .path("id").asText();
+    void rejectsRetiredPaymentWritesAndPreservesLegacyPaymentHistory() {
+        long product = product(2_400_000, 1, true);
+        String id = legacyOrder(product, UUID.randomUUID().toString());
+        jdbc.update("""
+                insert into payments(order_id,provider,transaction_ref,amount,status,paid_at)
+                values (?,'SIMULATED',?,2400000,'FAILED',null),
+                       (?,'SIMULATED',?,2400000,'PAID',CURRENT_TIMESTAMP(6))
+                """, id, UUID.randomUUID().toString(), id, UUID.randomUUID().toString());
+        long paymentId = jdbc.queryForObject("select max(id) from payments where order_id=?", Long.class, id);
+        var paymentRows = jdbc.queryForList("select * from payments where order_id=? order by id", id);
         try {
-            String payment = start(id).path("id").asText();
-            assertThat(start(id).path("id").asText()).isEqualTo(payment);
-            assertThat(simulate(payment, "FAILURE").path("paymentStatus").asText()).isEqualTo("FAILED");
-            assertThat(simulate(payment, "FAILURE").path("paymentStatus").asText()).isEqualTo("FAILED");
-            String retry = start(id).path("id").asText();
-            assertThat(retry).isNotEqualTo(payment);
-            var paid = simulate(retry, "SUCCESS");
-            assertThat(paid.path("paymentStatus").asText()).isEqualTo("PAID");
-            assertThat(paid.path("status").asText()).isEqualTo("PENDING");
-            assertThat(simulate(retry, "SUCCESS").path("payments").size()).isEqualTo(2);
-            assertThat(start(id).path("id").asText()).isEqualTo(retry);
+            String rejectedKey = UUID.randomUUID().toString();
+            order(product, 1, "SIMULATED", rejectedKey, customer, HttpStatus.BAD_REQUEST);
+            assertThat(jdbc.queryForObject("select count(*) from orders where idempotency_key=?", Integer.class, rejectedKey))
+                    .isZero();
             assertThat(stock(product)).isEqualTo(1);
+            expect(HttpMethod.POST, "/payments/initiate", customer,
+                    Map.of("orderId", id, "provider", "SIMULATED"), HttpStatus.FORBIDDEN);
+            for (String outcome : List.of("SUCCESS", "FAILURE")) {
+                expect(HttpMethod.POST, "/payments/" + paymentId + "/simulate", customer,
+                        Map.of("outcome", outcome), HttpStatus.FORBIDDEN);
+            }
+
+            var paid = expect(HttpMethod.GET, "/orders/" + id, customer, null, HttpStatus.OK);
+            assertThat(paid.path("paymentMethod").asText()).isEqualTo("SIMULATED");
+            assertThat(paid.path("paymentStatus").asText()).isEqualTo("PAID");
+            assertThat(paid.path("payments").findValuesAsText("status")).containsExactly("PAID", "FAILED");
+            var adminOrder = expect(HttpMethod.GET, "/admin/orders/" + id, admin, null, HttpStatus.OK);
+            assertThat(adminOrder.path("payments")).isEqualTo(paid.path("payments"));
             var cancelled = expect(HttpMethod.POST, "/orders/" + id + "/cancel", customer, null, HttpStatus.OK);
-            assertThat(cancelled.path("paymentStatus").asText()).isEqualTo("REFUNDED");
+            assertThat(cancelled.path("status").asText()).isEqualTo("CANCELLED");
+            assertThat(jdbc.queryForList("select * from payments where order_id=? order by id", id))
+                    .isEqualTo(paymentRows);
             assertThat(stock(product)).isEqualTo(2);
         } finally {
             request(HttpMethod.POST, "/orders/" + id + "/cancel", customer, null, null);
@@ -176,12 +190,12 @@ class CommerceMySqlIntegrationTest {
     }
 
     @Test
-    void cancellingOnlineOrderBeforePaymentClosesCheckoutWithoutCreatingTransaction() {
-        long product = product(2_400_000, 2, true);
+    void cancellingLegacyOrderWithoutPaymentRestoresStockWithoutCreatingTransaction() {
+        long product = product(2_400_000, 1, true);
         String key = UUID.randomUUID().toString();
         try {
-            var order = order(product, 1, "SIMULATED", key, customer, HttpStatus.CREATED);
-            String id = order.path("id").asText();
+            String id = legacyOrder(product, key);
+            var order = expect(HttpMethod.GET, "/orders/" + id, customer, null, HttpStatus.OK);
             assertThat(order.path("paymentStatus").asText()).isEqualTo("PENDING");
             assertThat(stock(product)).isEqualTo(1);
             var cancelled = expect(HttpMethod.POST, "/orders/" + id + "/cancel", customer, null, HttpStatus.OK);
@@ -279,14 +293,21 @@ class CommerceMySqlIntegrationTest {
         return result.getBody();
     }
 
-    private JsonNode start(String orderId) {
-        return expect(HttpMethod.POST, "/payments/initiate", customer,
-                Map.of("orderId", orderId, "provider", "SIMULATED"), HttpStatus.OK);
-    }
-
-    private JsonNode simulate(String payment, String outcome) {
-        return expect(HttpMethod.POST, "/payments/" + payment + "/simulate", customer,
-                Map.of("outcome", outcome), HttpStatus.OK);
+    private String legacyOrder(long product, String key) {
+        String code = "LEGACY-" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.update("""
+                insert into orders(user_id,order_code,recipient_name,recipient_phone,recipient_email,shipping_address,
+                                   subtotal,discount_amount,shipping_fee,total_amount,payment_method,idempotency_key,request_hash)
+                select id,?,'Legacy QA','0900000001','commerce@example.test','Địa chỉ minh họa NovaMart',
+                       2400000,0,0,2400000,'SIMULATED',?,repeat('a',64)
+                from users where email='customer1@novamart.example'
+                """, code, key);
+        long id = jdbc.queryForObject("select id from orders where order_code=?", Long.class, code);
+        jdbc.update("""
+                insert into order_items(order_id,product_id,product_name,product_sku,unit_price,quantity)
+                select ?,id,name,sku,price,1 from products where id=?
+                """, id, product);
+        return Long.toString(id);
     }
 
     private JsonNode update(String order, String status, HttpStatus expected) {

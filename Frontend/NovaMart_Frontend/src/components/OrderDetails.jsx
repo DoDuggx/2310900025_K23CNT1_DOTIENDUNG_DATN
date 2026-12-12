@@ -11,8 +11,8 @@ export const paymentLabels = {
 }
 export const methodLabels = {
   COD: 'Thanh toán khi nhận hàng',
-  SIMULATED: 'Thanh toán trực tuyến mô phỏng',
-  SEPAY_TEST: 'Chuyển khoản – SePay Test Mode',
+  SIMULATED: 'Thanh toán trực tuyến mô phỏng (lịch sử)',
+  SEPAY_TEST: 'Chuyển khoản qua SePay (VietQR – Test Mode)',
 }
 
 export function OrderStatus({ status, paymentStatus }) {

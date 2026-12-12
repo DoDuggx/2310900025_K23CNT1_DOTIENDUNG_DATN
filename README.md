@@ -1,10 +1,10 @@
 # NovaMart
 
-Website kinh doanh thiết bị công nghệ tích hợp Nova Assistant bằng Gemini. Bản Tuần 7 dùng catalog MySQL, giỏ hàng theo tài khoản và thanh toán trực tuyến mô phỏng.
+Website kinh doanh thiết bị công nghệ tích hợp Nova Assistant bằng Gemini, catalog MySQL và giỏ hàng theo tài khoản. Nhánh trình diễn Tuần 8 hỗ trợ COD và chuyển khoản qua SePay VietQR Test Mode.
 
 ## Chức năng
 
-- **CUSTOMER** đăng ký, đăng nhập, tìm và lọc sản phẩm, cập nhật giỏ, áp voucher, đặt đơn COD hoặc thanh toán mô phỏng, theo dõi và hủy đơn khi đủ điều kiện.
+- **CUSTOMER** đăng ký, đăng nhập, tìm và lọc sản phẩm, cập nhật giỏ, áp voucher, đặt đơn COD hoặc SePay VietQR Test Mode, theo dõi và hủy đơn khi đủ điều kiện.
 - **ADMIN** quản lý sản phẩm, tồn kho và trạng thái đơn hàng. Ngừng bán giữ bản ghi sản phẩm cho lịch sử đơn.
 - **Nova Assistant** tìm theo SKU, tên hoặc ngân sách, so sánh thiết bị và gợi ý phụ kiện có căn cứ. Thẻ AI mở đúng sản phẩm và cho CUSTOMER thêm vào giỏ MySQL.
 
@@ -69,4 +69,4 @@ Script kiểm tra MySQL80, các cổng, JDK, JAR và cấu hình, dùng lại ti
 
 ## Phạm vi và giới hạn
 
-Thanh toán hỗ trợ COD và mô phỏng `SIMULATED` ở profile dev. Kết quả mô phỏng thành công và thất bại được lưu MySQL. Nova Assistant dựa trên dữ liệu catalog và các cặp tương thích có chứng cứ. Ô thiếu giữ null. Dịch vụ phụ thuộc kết nối, model và quota Gemini. Các lớp kiểm tra input, output, ID và quyền được nghiệm thu theo các ca đã ghi. [Giới hạn chi tiết](docs/handover/week7/FINAL_PROJECT_STATUS.md).
+SePay dùng tài khoản Test Mode và webhook đã xác minh trước khi ghi `PAID`. Lịch sử của các phương thức cũ vẫn đọc được. Nova Assistant dựa trên dữ liệu catalog và các cặp tương thích có chứng cứ. Ô thiếu giữ null. Dịch vụ phụ thuộc kết nối, model và quota Gemini. [Hướng dẫn chạy QA SePay](Frontend/NovaMart_Frontend/docs/evidence/week8/sepay/SEPAY_HANDOVER.md) · [Giới hạn Tuần 7](docs/handover/week7/FINAL_PROJECT_STATUS.md)

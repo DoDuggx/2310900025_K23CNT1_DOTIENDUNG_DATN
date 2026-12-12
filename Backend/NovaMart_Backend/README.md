@@ -92,7 +92,7 @@ try {
 }
 ```
 
-Mở `http://localhost:5173` để kiểm tra catalog, xác thực, giỏ hàng và đặt hàng. CORS mặc định cho origin này. Dùng tài khoản CUSTOMER để đặt đơn và tài khoản ADMIN để xem và duyệt đơn. Thanh toán mô phỏng chỉ chạy trong profile `dev`.
+Mở `http://localhost:5173` để kiểm tra catalog, xác thực và giỏ hàng của bản chính. Với nhánh SePay, chạy QA bằng `scripts/Start-SePayQA.ps1` từ thư mục gốc. Dùng tài khoản CUSTOMER để đặt đơn COD hoặc SePay Test Mode, rồi dùng ADMIN để xem và duyệt đơn. SePay chốt thanh toán bằng webhook đã xác minh. [Hướng dẫn QA](../../Frontend/NovaMart_Frontend/docs/evidence/week8/sepay/SEPAY_HANDOVER.md)
 
 ## Đối chiếu báo cáo Chương 3
 

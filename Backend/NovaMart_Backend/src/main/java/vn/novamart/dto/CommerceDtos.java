@@ -16,10 +16,9 @@ import jakarta.validation.constraints.Size;
 public final class CommerceDtos {
     private CommerceDtos() {}
 
-    public enum PaymentMethod { COD, SIMULATED, SEPAY_TEST }
+    public enum PaymentMethod { COD, SEPAY_TEST }
     public enum OrderStatus { PENDING, CONFIRMED, SHIPPING, COMPLETED, CANCELLED }
     public enum PaymentStatus { PENDING, PAID, FAILED, EXPIRED, REFUNDED }
-    public enum SimulationOutcome { SUCCESS, FAILURE }
 
     public record Item(@NotNull @Positive Long productId, @NotNull @Positive @Max(999) Integer quantity) {}
     public record Quantity(@NotNull @Positive @Max(999) Integer quantity) {}
@@ -41,7 +40,7 @@ public final class CommerceDtos {
     public record Cart(List<CartLine> items) {}
     public record OrderLine(String productId, String name, String sku, long unitPrice, int quantity) {}
     public record Quote(List<OrderLine> items, long subtotal, long discount, long shipping, long total,
-                        String voucherCode, boolean simulationEnabled) {}
+                        String voucherCode) {}
 
     public record Payment(String id, String provider, long amount, PaymentStatus status, Instant createdAt) {}
     public record OrderSummary(String id, String orderCode, OrderStatus status, String paymentMethod,
@@ -50,11 +49,9 @@ public final class CommerceDtos {
                                PaymentStatus paymentStatus, long subtotal, long discount, long shipping,
                                long totalAmount, String voucherCode, Instant createdAt, String recipientName,
                                String recipientPhone, String recipientEmail, String shippingAddress, String note,
-                               List<OrderLine> items, List<Payment> payments, boolean simulationEnabled) {}
+                               List<OrderLine> items, List<Payment> payments) {}
     public record OrderPage(List<OrderSummary> content, long totalElements, int number, int size) {}
     public record AdminStats(long totalOrders, long pendingOrders, long completedOrders, long completedRevenue) {}
 
     public record StatusChange(@NotNull OrderStatus status) {}
-    public record PaymentStart(@NotNull @Positive Long orderId, @NotBlank @Pattern(regexp = "SIMULATED") String provider) {}
-    public record Simulation(@NotNull SimulationOutcome outcome) {}
 }

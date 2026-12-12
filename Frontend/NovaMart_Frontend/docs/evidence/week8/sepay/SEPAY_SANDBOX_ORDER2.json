@@ -1,0 +1,11 @@
+﻿{
+    "qaOrderId":  2,
+    "source":  "SePay CLI transaction get --env sandbox",
+    "bank":  "MBBank",
+    "account":  "0000000001",
+    "direction":  "in",
+    "amountVnd":  2390000,
+    "localTransactionTime":  "2026-12-12 20:39:36",
+    "code":  "NOVA121856",
+    "webhookSuccess":  1
+}

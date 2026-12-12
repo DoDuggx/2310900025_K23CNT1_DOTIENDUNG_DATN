@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { CheckCircle2, CreditCard } from 'lucide-react'
-import { cancelOrder, getOrder, initiatePayment, listOrders, simulatePayment } from '../services/orderService'
+import { CheckCircle2 } from 'lucide-react'
+import { cancelOrder, getOrder, listOrders } from '../services/orderService'
 import { formatCurrency } from '../utils/format'
-import OrderDetails, { OrderStatus, paymentLabels } from '../components/OrderDetails'
+import OrderDetails, { OrderStatus } from '../components/OrderDetails'
 import SePayPanel from '../components/SePayPanel'
 
 export function OrderPagination({ page, onPage }) {
@@ -56,7 +56,6 @@ export function CustomerOrderPage() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [attempt, setAttempt] = useState(null)
   const refreshOrder = useCallback(async (signal) => {
     const order = await getOrder(id, signal)
     if (!signal?.aborted) setData(order)
@@ -80,8 +79,6 @@ export function CustomerOrderPage() {
     {error ? <><p role="alert">{error}</p><Link to="/don-hang">Về lịch sử đơn hàng</Link></> : <p role="status">Đang tải đơn hàng…</p>}
   </div>
 
-  const canPay = data.simulationEnabled && data.paymentMethod === 'SIMULATED'
-    && data.status === 'PENDING' && ['PENDING', 'FAILED'].includes(data.paymentStatus)
   const isSePay = data.paymentMethod === 'SEPAY_TEST'
 
   return <div className="container page-wrap">
@@ -92,24 +89,10 @@ export function CustomerOrderPage() {
     <OrderStatus {...data}/>
     {error && <p role="alert" className="form-submit-error">{error}</p>}
     {isSePay && <SePayPanel key={data.id} order={data} refreshOrder={refreshOrder}/>}
-    {data.paymentMethod === 'SIMULATED' && <section className="checkout-section simulation-panel">
-      <h3><CreditCard size={20}/> Thanh toán mô phỏng</h3>
-      <p>Chỉ sử dụng trong môi trường thử nghiệm. Không phát sinh giao dịch tiền thật.</p>
-      {data.paymentStatus !== 'PENDING' && <p role="status"><strong>{paymentLabels[data.paymentStatus]}</strong></p>}
-      {attempt && canPay ? <div className="order-actions">
-        {[['SUCCESS', 'Mô phỏng thành công'], ['FAILURE', 'Mô phỏng thất bại']].map(([outcome, label]) =>
-          <button className={'button ' + (outcome === 'SUCCESS' ? 'button-dark' : 'button-outline')} key={outcome} disabled={busy}
-            onClick={() => action(async () => { setData(await simulatePayment(attempt.id, outcome)); setAttempt(null) })}>{label}</button>)}
-      </div> : canPay && <button className="button button-dark" disabled={busy} onClick={() => action(async () => {
-        const payment = await initiatePayment(data.id)
-        if (payment.status === 'PAID') setData(await getOrder(data.id))
-        else setAttempt(payment)
-      })}>{data.paymentStatus === 'FAILED' ? 'Thử lại thanh toán' : 'Mở thanh toán mô phỏng'}</button>}
-    </section>}
     <OrderDetails order={data}/>
     {data.status === 'PENDING' && !(isSePay && data.paymentStatus === 'PAID') && <div className="order-actions">
       <button className="button button-outline" disabled={busy} onClick={() => {
-        if (window.confirm('Hủy đơn hàng này?')) void action(async () => { setData(await cancelOrder(data.id)); setAttempt(null) })
+        if (window.confirm('Hủy đơn hàng này?')) void action(async () => { setData(await cancelOrder(data.id)) })
       }}>Hủy đơn</button>
     </div>}
   </div>

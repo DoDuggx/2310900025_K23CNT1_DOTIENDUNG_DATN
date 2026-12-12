@@ -1,6 +1,6 @@
 # NovaMart Tuần 8 · SePay Test Mode
 
-Ngày 12/12/2026, giờ Việt Nam. Bản QA đã nghiệm thu luồng nộp tiền giả lập bằng webhook thật qua SePay CLI. Checkout có **COD, SePay Test Mode và thanh toán mô phỏng**. Nhánh `feature/week8-sepay-sandbox` xuất phát từ checkpoint AI `b04f6f51aa043a09c3a8fcdfada7e78bfbefac15`. Mã nguồn và minh chứng VNPay được lưu trên `feature/week8-vnpay-sandbox` tại `a9b1a3b`.
+Ngày 12/12/2026, giờ Việt Nam. Bản QA bảo vệ dùng hai phương thức **COD** và **chuyển khoản qua SePay (VietQR – Test Mode)**. SePay xác minh webhook thật qua CLI trước khi ghi `PAID`. Các đơn `SIMULATED` cũ vẫn đọc được trong lịch sử CUSTOMER và ADMIN. Nhánh `feature/week8-sepay-sandbox` xuất phát từ checkpoint AI `b04f6f51aa043a09c3a8fcdfada7e78bfbefac15`. Mã nguồn và minh chứng VNPay được lưu trên `feature/week8-vnpay-sandbox` tại `a9b1a3b`.
 
 ## Môi trường
 
@@ -32,15 +32,19 @@ Ngày 12/12/2026, giờ Việt Nam. Bản QA đã nghiệm thu luồng nộp ti�
    ```
 
 4. Vào Checkout QA bằng tài khoản CUSTOMER được cấp. Chọn SePay Test Mode. Thông tin thụ hưởng và QR xuất hiện sau khi đặt. Mã là `NOVA` cộng sáu chữ số, khớp cấu hình nhận từ sáu đến tám chữ số và giới hạn 10 ký tự của CLI. Lượt có hiệu lực 30 phút. Hủy đơn hoặc thử lại từ mã hết hạn trên Sandbox.
-5. Để demo mới, trên SePay chọn **Test Mode → Mô phỏng giao dịch**, tài khoản **NovaMart Test**, loại **Tiền vào**, nhập đúng số tiền và nội dung chuyển khoản. Có thể dùng `sepay sandbox simulate payment_in` với tài khoản Test Mode tương ứng. NovaMart tự kiểm tra trạng thái sau mỗi 4 giây khi lượt đang chờ. Đơn QA 1 đã thanh toán dùng được để trình bày mà không cần phát sinh lượt mới. [Mô phỏng giao dịch](https://developer.sepay.vn/vi/tien-ich-khac/test-mode/mo-phong-giao-dich)
+5. Để demo mới, trên SePay chọn **Test Mode → Mô phỏng giao dịch**, tài khoản **NovaMart Test**, loại **Tiền vào**, nhập đúng số tiền và nội dung chuyển khoản. Có thể dùng `sepay sandbox simulate payment_in` với tài khoản Test Mode tương ứng. NovaMart tự kiểm tra trạng thái sau mỗi 4 giây khi lượt đang chờ. Đơn QA 2 đã thanh toán dùng được để trình bày mà không cần phát sinh lượt mới. [Mô phỏng giao dịch](https://developer.sepay.vn/vi/tien-ich-khac/test-mode/mo-phong-giao-dich)
 6. Mở **Đơn hàng** từ tài khoản ADMIN đã cấp để đối chiếu. Mật khẩu demo lưu bằng DPAPI, dùng tài khoản thử nghiệm hiện có.
 
 ## Kiểm chứng và bàn giao
 
+- Bản Checkout chỉ còn hai phương thức đã được kiểm tra trên Chrome. Đơn QA **2**, **2.390.000 VND**, chuyển từ `PENDING` sang `PAID` sau khi Backend nhận webhook SePay Sandbox qua CLI lúc 20:39:38. CUSTOMER và ADMIN đều hiển thị đã thanh toán. [Checkout hiện hành](08-checkout-two-methods.png) · [QR](09-qr-two-methods.png) · [CUSTOMER](10-customer-order2-paid.png) · [ADMIN](11-admin-order2-paid.png)
+- **Maven verify 94/94**, Frontend build thành công. `SIMULATED` bị từ chối khi tạo đơn mới. Hai route thanh toán mô phỏng cũ bị từ chối. Lịch sử đơn cũ vẫn đọc được, và đơn QA 1 giữ nguyên thời điểm thanh toán. [Ma trận kiểm thử](SEPAY_TEST_RESULTS.md)
+
+Minh chứng lần nghiệm thu đầu
+
 - Đơn QA **1**, Logitech MX Master 3S – Graphite, **2.390.000 VND**, mã test `NOVA542880`. SePay Sandbox đã tạo bản ghi tiền vào lúc 20:26:13. CLI giao webhook thật lúc 20:26:15, Backend trả HTTP 200, MySQL ghi `PAID` lúc 20:26:15.413802. CUSTOMER tự đổi trạng thái, ADMIN thấy `PAID`.
 - Phát lại qua CLI lúc 20:27:32 trả HTTP 200. MySQL giữ một lượt thanh toán và thời điểm thanh toán ban đầu.
-- **Maven verify 94/94**, gồm 4 ca tích hợp SePay và hồi quy AI, tài khoản, catalog, giỏ, đơn, COD, mô phỏng và Admin. Frontend build thành công. Mọi thao tác mô phỏng dùng tài nguyên Sandbox.
-- Ảnh [Checkout](01-checkout-sepay-test.png), [QR](02-qr-sepay-test.png), [CUSTOMER](03-customer-sepay-paid.png), [ADMIN](04-admin-sepay-paid.png), [giao dịch Test Mode đọc bằng CLI](05-sepay-cli-sandbox-transaction.png), [hai lần giao webhook](06-sepay-cli-delivery.png), [MySQL PAID](07-mysql-order-paid.png). Hai ảnh CLI và ảnh MySQL trình bày dữ liệu thực đọc từ công cụ, kèm nguồn và tệp số liệu. Ảnh giao dịch lấy từ CLI chính thức của SePay.
+- Minh chứng giao dịch Sandbox của phiên nghiệm thu đầu được giữ gồm [QR](02-qr-sepay-test.png), [CUSTOMER](03-customer-sepay-paid.png), [ADMIN](04-admin-sepay-paid.png), [giao dịch Test Mode đọc bằng CLI](05-sepay-cli-sandbox-transaction.png), [hai lần giao webhook](06-sepay-cli-delivery.png) và [MySQL PAID](07-mysql-order-paid.png).
 
 Môi trường QA sẵn sàng trình diễn. Việc chuyển shortcut bản chính và áp dụng V7 lên MySQL chính cần được duyệt riêng. Trước khi chuyển, chốt commit, sao lưu schema và dữ liệu MySQL chính, đối chiếu Flyway V5 cùng tính toàn vẹn bản sao, rồi rà lại guard migration và kế hoạch khôi phục. Nếu cần quay lại, dùng launcher và phiên bản AI đang chạy cùng bản sao đã kiểm tra. Cần đối soát các giao dịch phát sinh trong cửa sổ chuyển đổi trước khi khôi phục dữ liệu.
 

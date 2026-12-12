@@ -69,7 +69,7 @@ export default function SePayPanel({ order, refreshOrder }) {
     des: instructions.code, template: 'compact',
   }) : null
 
-  return <section className="checkout-section simulation-panel sepay-panel">
+  return <section className="checkout-section sepay-panel">
     <h3><CreditCard size={20}/> SePay Test Mode</h3>
     <p>Chỉ dùng trong môi trường thử nghiệm. Không chuyển tiền thật.</p>
     <p role="status"><strong>{paymentLabels[effective]}</strong></p>

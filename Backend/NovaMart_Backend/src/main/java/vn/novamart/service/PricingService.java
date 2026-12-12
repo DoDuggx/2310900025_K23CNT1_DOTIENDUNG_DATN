@@ -9,8 +9,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import vn.novamart.dto.CommerceDtos.Item;
 import vn.novamart.dto.CommerceDtos.OrderLine;
@@ -21,15 +19,6 @@ import vn.novamart.repository.CommerceRepository.ProductRow;
 @Service
 public class PricingService {
     private static final BigInteger MAX_SAFE_AMOUNT = BigInteger.valueOf(9_007_199_254_740_991L);
-    private final Environment environment;
-
-    public PricingService(Environment environment) {
-        this.environment = environment;
-    }
-
-    public boolean simulationEnabled() {
-        return environment.acceptsProfiles(Profiles.of("dev"));
-    }
 
     public Map<Long, Integer> quantities(List<Item> items) {
         Map<Long, Integer> result = new TreeMap<>();
@@ -67,7 +56,7 @@ public class PricingService {
             default -> throw ApiException.invalid("voucherCode", "Mã giảm giá không hợp lệ.");
         };
         long shipping = amount == 0 || amount >= 2_000_000 ? 0 : 30_000;
-        return new Quote(lines, amount, discount, shipping, amount - discount + shipping, voucher, simulationEnabled());
+        return new Quote(lines, amount, discount, shipping, amount - discount + shipping, voucher);
     }
 
     public void checkAvailability(ProductRow product, int quantity) {

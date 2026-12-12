@@ -17,8 +17,10 @@ Base URL: `/api/v1`
 | GET | `/orders` | Lịch sử đơn của khách | `page`, `size` |
 | GET | `/orders/{id}` | Chi tiết đơn của khách | — |
 | POST | `/orders/{id}/cancel` | Hủy đơn đang chờ xác nhận | — |
-| POST | `/payments/initiate` | Mở hoặc thử lại thanh toán mô phỏng | `{orderId, provider: "SIMULATED"}` |
-| POST | `/payments/{id}/simulate` | Ghi kết quả thanh toán mô phỏng | `{outcome: "SUCCESS"}` hoặc `{outcome: "FAILURE"}` |
+| GET | `/payments/sepay/options` | Khả dụng của SePay Test Mode | `{enabled}` |
+| GET | `/orders/{id}/sepay` | Đọc thông tin chuyển khoản và trạng thái lượt SePay | Chủ đơn CUSTOMER |
+| POST | `/orders/{id}/sepay/retry` | Mở lượt mới khi mã SePay đã hết hạn | Chủ đơn CUSTOMER |
+| POST | `/payments/sepay/webhook` | Nhận giao dịch tiền vào từ SePay | JSON gốc cùng `X-SePay-Timestamp` và `X-SePay-Signature` |
 | POST | `/auth/register` | Tạo tài khoản CUSTOMER | `{fullName, email, password}` |
 | POST | `/auth/login` | Đăng nhập và cấp JWT | `{email, password}` |
 | GET | `/auth/me` | Hồ sơ của phiên đang dùng | Header `Authorization: Bearer <JWT>` |
@@ -50,7 +52,7 @@ Base URL: `/api/v1`
 
 Các endpoint giỏ hàng, báo giá, đơn hàng và thanh toán yêu cầu JWT của `CUSTOMER`. Khách chỉ xem hoặc thao tác với đơn của mình. Truy cập chi tiết hoặc hủy đơn của người khác trả `404`. Dữ liệu giỏ demo trên trình duyệt được dùng riêng trong chế độ demo.
 
-`POST /checkout/quote` trả `{items, subtotal, discount, shipping, total, voucherCode, simulationEnabled}`. Backend tra giá, trạng thái bán và tồn kho từ MySQL. NOVA10 giảm 10% tối đa 1.000.000 đồng và TECH5 giảm 5%. Khoản giảm làm tròn đến đồng gần nhất, với phần lẻ 0,5 đồng được làm tròn lên. Phí giao hàng là 30.000 đồng nếu tiền hàng lớn hơn 0 và dưới 2.000.000 đồng, tính trước giảm giá. Sản phẩm thiếu hàng hoặc ngừng bán trả `409`. Mã không hợp lệ trả `400`.
+`POST /checkout/quote` trả `{items, subtotal, discount, shipping, total, voucherCode}`. Backend tra giá, trạng thái bán và tồn kho từ MySQL. NOVA10 giảm 10% tối đa 1.000.000 đồng và TECH5 giảm 5%. Khoản giảm làm tròn đến đồng gần nhất, với phần lẻ 0,5 đồng được làm tròn lên. Phí giao hàng là 30.000 đồng nếu tiền hàng lớn hơn 0 và dưới 2.000.000 đồng, tính trước giảm giá. Sản phẩm thiếu hàng hoặc ngừng bán trả `409`. Mã không hợp lệ trả `400`.
 
 `POST /orders` nhận payload sau. Bỏ qua `voucherCode` nếu khách chưa áp dụng mã. Backend xác nhận mã, giá và tồn kho, sau đó tính lại tổng tiền.
 
@@ -62,16 +64,16 @@ Các endpoint giỏ hàng, báo giá, đơn hàng và thanh toán yêu cầu JWT
   "shippingAddress": "123 Đường Ví Dụ",
   "note": "",
   "items": [{ "productId": "17", "quantity": 1 }],
-  "paymentMethod": "SIMULATED",
+  "paymentMethod": "SEPAY_TEST",
   "voucherCode": "NOVA10"
 }
 ```
 
-- Phương thức đặt hàng nhận `COD` hoặc `SIMULATED`. Backend tính lại giá trong transaction, khóa dòng sản phẩm, trừ tồn kho và ghi đơn cùng các dòng sản phẩm. API trả `201` với `id`, `orderCode`, `status`, `paymentStatus`, `totalAmount` và chi tiết đơn.
+- Phương thức đặt hàng nhận `COD` hoặc `SEPAY_TEST`. Backend tính lại giá trong transaction, khóa dòng sản phẩm, trừ tồn kho và ghi đơn cùng các dòng sản phẩm. API trả `201` với `id`, `orderCode`, `status`, `paymentStatus`, `totalAmount` và chi tiết đơn. Gửi mới `SIMULATED` trả `400`. API đọc lịch sử vẫn trả giá trị đã lưu.
 - `Idempotency-Key` dài 8–128 ký tự, gồm chữ, số, dấu gạch ngang hoặc gạch dưới. Cùng tài khoản, khóa và payload trả lại đơn đã tạo. Cùng khóa với payload khác trả `409`. CORS cho phép `Authorization`, `Content-Type` và `Idempotency-Key`.
 - `GET /orders` và `GET /admin/orders` trả `{content, totalElements, number, size}`, với trang bắt đầu từ 0 và kích thước tối đa 100. Chi tiết đơn trả giá tại thời điểm đặt và lịch sử từng lần thanh toán.
-- Thanh toán mô phỏng chỉ chạy với profile `dev`. `/payments/initiate` trả giao dịch, dùng lại lượt đang chờ hoặc đã thanh toán. Sau `FAILED`, khách có thể tạo lượt mới. `/payments/{id}/simulate` trả chi tiết đơn sau khi lưu kết quả. Gửi lại cùng kết quả không ghi thêm giao dịch. Chỉ có dữ liệu mô phỏng trong MySQL.
-- Luồng Admin là `PENDING → CONFIRMED → SHIPPING → COMPLETED`. Có thể hủy từ `PENDING` hoặc `CONFIRMED`. Khách chỉ hủy được `PENDING`. Xác nhận đơn trực tuyến yêu cầu `PAID`. Hủy đơn hoàn tồn kho một lần, đóng giao dịch đang chờ và đánh dấu `REFUNDED` nếu đã thanh toán mô phỏng. COD chuyển sang `PAID` khi Admin hoàn tất đơn.
+- SePay cấp mã chuyển khoản cho tài khoản thử nghiệm. Trạng thái `PAID` được ghi sau khi webhook có HMAC hợp lệ và khớp lượt hiện hành, tài khoản nhận, số tiền, mã thanh toán và ID giao dịch. Hai route thanh toán mô phỏng cũ đã được gỡ khỏi Backend.
+- Luồng Admin là `PENDING → CONFIRMED → SHIPPING → COMPLETED`. Có thể hủy từ `PENDING` hoặc `CONFIRMED`. Khách chỉ hủy được `PENDING`. Xác nhận đơn trực tuyến yêu cầu `PAID`. Hủy đơn hoàn tồn kho một lần và đóng giao dịch đang chờ. Đơn SePay đã thanh toán cần được đối soát trước khi hủy. COD chuyển sang `PAID` khi Admin hoàn tất đơn.
 
 ## Chat
 
@@ -133,7 +135,7 @@ Model bản nghiệm thu là `gemini-3.5-flash-lite`. `ChatWidget` giữ ngữ c
 1. Giá, tồn kho và tổng tiền phải được backend tính/kiểm tra lại; không tin dữ liệu gửi từ trình duyệt.
 2. `VITE_API_BASE_URL` chỉ chứa URL công khai của API. Không đưa Gemini API Key hoặc thông tin cổng thanh toán vào front-end.
 3. Gemini API được gọi từ Spring Boot với tập ứng viên giới hạn. Backend dựng lại dữ kiện, giới hạn tiêu chí và ID theo MySQL, rồi xác minh lại trước khi trả. Widget giữ ngữ cảnh ngắn để hỗ trợ lượt sau.
-4. Thanh toán mô phỏng lưu trong `payments` và chỉ mở ở profile `dev`.
+4. Giao dịch SePay chỉ dùng môi trường Test Mode và do webhook đã xác minh chốt kết quả.
 5. Các endpoint `/admin/**` phải yêu cầu xác thực và role `ADMIN` ở Spring Security.
 
 ## Lưu ý khớp lược đồ Chương 3
