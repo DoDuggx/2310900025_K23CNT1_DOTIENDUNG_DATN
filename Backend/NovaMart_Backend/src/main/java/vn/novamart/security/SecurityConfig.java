@@ -31,6 +31,8 @@ public class SecurityConfig {
                                 "/api/v1/products/{id}", "/api/v1/products/by-slug/{slug}").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai/chat").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/payments/sepay/options").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/sepay/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .requestMatchers("/api/v1/cart", "/api/v1/cart/**", "/api/v1/checkout/quote",
                                 "/api/v1/orders", "/api/v1/orders/**", "/api/v1/payments/**").hasRole("CUSTOMER")

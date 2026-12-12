@@ -1,0 +1,47 @@
+# NovaMart Tuần 8 · SePay Test Mode
+
+Ngày 12/12/2026, giờ Việt Nam. Bản QA đã nghiệm thu luồng nộp tiền giả lập bằng webhook thật qua SePay CLI. Checkout có **COD, SePay Test Mode và thanh toán mô phỏng**. Nhánh `feature/week8-sepay-sandbox` xuất phát từ checkpoint AI `b04f6f51aa043a09c3a8fcdfada7e78bfbefac15`. Mã nguồn và minh chứng VNPay được lưu trên `feature/week8-vnpay-sandbox` tại `a9b1a3b`.
+
+## Môi trường
+
+| Thành phần | Giá trị |
+| --- | --- |
+| Workspace | `D:\NovaMart-Week8-20261210\sepay\workspace` |
+| Frontend QA | `http://localhost:5181/san-pham`, API thật |
+| Backend QA | `http://127.0.0.1:8089` |
+| MySQL QA | `127.0.0.1:56519/novamart_week8_sepay`, kiểm thử tự động dùng `novamart_test_sepay` |
+| Môi trường SePay | `sandbox`, tài khoản giả lập MB Bank `0000000001`, webhook hiện có **NovaMart Payment Test** |
+| Bản chính | Frontend 5173, Backend 8080, MySQL 3306 ở Flyway V5, đã đối chiếu bằng truy vấn chỉ đọc |
+
+## Khởi động và demo
+
+1. Dùng cùng tài khoản Windows và giữ MySQL QA trên loopback 56519. Chạy lệnh sau trong PowerShell. Script gọi `Start-All.ps1` với đúng cổng, lịch sử giao dịch và cấu hình QA.
+
+   ```powershell
+   cd D:\NovaMart-Week8-20261210\sepay\workspace
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-SePayQA.ps1
+   ```
+
+2. CLI chính thức ở `D:\NovaMart-Week8-20261210\sepay\cli\node_modules\.bin\sepay.cmd` (đã kiểm tra bản 0.1.9). Nếu cần xác thực lại, chạy `sepay login --env sandbox` bằng file này và xác nhận trong trình duyệt. Webhook key được nhập ẩn bằng `Backend/NovaMart_Backend/scripts/Set-NovaMartSePay.ps1` và đọc từ DPAPI khi Backend QA khởi động. [Cài đặt CLI](https://developer.sepay.vn/vi/agents/cli/cai-dat)
+3. Chạy listener cho webhook hiện có. ID đã đối chiếu nằm trong tệp local bị Git bỏ qua. Có thể lấy lại lệnh listen từ chức năng sao chép của webhook Test Mode trên dashboard.
+
+   ```powershell
+   $cli = 'D:\NovaMart-Week8-20261210\sepay\cli\node_modules\.bin\sepay.cmd'
+   $qa = Get-Content -Raw .\Backend\NovaMart_Backend\.local\sepay-qa-resources.json | ConvertFrom-Json
+   & $cli webhook listen --env sandbox --webhook $qa.Webhook --events payment_in --forward http://127.0.0.1:8089/api/v1/payments/sepay/webhook
+   ```
+
+4. Vào Checkout QA bằng tài khoản CUSTOMER được cấp. Chọn SePay Test Mode. Thông tin thụ hưởng và QR xuất hiện sau khi đặt. Mã là `NOVA` cộng sáu chữ số, khớp cấu hình nhận từ sáu đến tám chữ số và giới hạn 10 ký tự của CLI. Lượt có hiệu lực 30 phút. Hủy đơn hoặc thử lại từ mã hết hạn trên Sandbox.
+5. Để demo mới, trên SePay chọn **Test Mode → Mô phỏng giao dịch**, tài khoản **NovaMart Test**, loại **Tiền vào**, nhập đúng số tiền và nội dung chuyển khoản. Có thể dùng `sepay sandbox simulate payment_in` với tài khoản Test Mode tương ứng. NovaMart tự kiểm tra trạng thái sau mỗi 4 giây khi lượt đang chờ. Đơn QA 1 đã thanh toán dùng được để trình bày mà không cần phát sinh lượt mới. [Mô phỏng giao dịch](https://developer.sepay.vn/vi/tien-ich-khac/test-mode/mo-phong-giao-dich)
+6. Mở **Đơn hàng** từ tài khoản ADMIN đã cấp để đối chiếu. Mật khẩu demo lưu bằng DPAPI, dùng tài khoản thử nghiệm hiện có.
+
+## Kiểm chứng và bàn giao
+
+- Đơn QA **1**, Logitech MX Master 3S – Graphite, **2.390.000 VND**, mã test `NOVA542880`. SePay Sandbox đã tạo bản ghi tiền vào lúc 20:26:13. CLI giao webhook thật lúc 20:26:15, Backend trả HTTP 200, MySQL ghi `PAID` lúc 20:26:15.413802. CUSTOMER tự đổi trạng thái, ADMIN thấy `PAID`.
+- Phát lại qua CLI lúc 20:27:32 trả HTTP 200. MySQL giữ một lượt thanh toán và thời điểm thanh toán ban đầu.
+- **Maven verify 94/94**, gồm 4 ca tích hợp SePay và hồi quy AI, tài khoản, catalog, giỏ, đơn, COD, mô phỏng và Admin. Frontend build thành công. Mọi thao tác mô phỏng dùng tài nguyên Sandbox.
+- Ảnh [Checkout](01-checkout-sepay-test.png), [QR](02-qr-sepay-test.png), [CUSTOMER](03-customer-sepay-paid.png), [ADMIN](04-admin-sepay-paid.png), [giao dịch Test Mode đọc bằng CLI](05-sepay-cli-sandbox-transaction.png), [hai lần giao webhook](06-sepay-cli-delivery.png), [MySQL PAID](07-mysql-order-paid.png). Hai ảnh CLI và ảnh MySQL trình bày dữ liệu thực đọc từ công cụ, kèm nguồn và tệp số liệu. Ảnh giao dịch lấy từ CLI chính thức của SePay.
+
+Môi trường QA sẵn sàng trình diễn. Việc chuyển shortcut bản chính và áp dụng V7 lên MySQL chính cần được duyệt riêng. Trước khi chuyển, chốt commit, sao lưu schema và dữ liệu MySQL chính, đối chiếu Flyway V5 cùng tính toàn vẹn bản sao, rồi rà lại guard migration và kế hoạch khôi phục. Nếu cần quay lại, dùng launcher và phiên bản AI đang chạy cùng bản sao đã kiểm tra. Cần đối soát các giao dịch phát sinh trong cửa sổ chuyển đổi trước khi khôi phục dữ liệu.
+
+[Kiến trúc và luồng thanh toán](SEPAY_ARCHITECTURE.md) · [Ma trận kiểm thử](SEPAY_TEST_RESULTS.md) · [Kiểm kê dung lượng](DISK_REVIEW.md)

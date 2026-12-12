@@ -128,7 +128,7 @@ try {
             throw 'Set JAVA_HOME to a JDK 21 installation.'
         }
         $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
-        $javaInfo = & $java --version | Select-Object -First 1
+        $javaInfo = (& $java --version | Out-String) -split '\r?\n' | Select-Object -First 1
         if ($LASTEXITCODE -ne 0 -or $javaInfo -notmatch '^(?:openjdk|java) 21(?:[.\s]|$)') {
             throw 'JAVA_HOME must point to JDK 21.'
         }

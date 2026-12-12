@@ -53,7 +53,10 @@ class CatalogMySqlIntegrationTest {
     @DisplayName("DB-01 V5 kiểm chứng quan hệ hai khóa ngoại và metadata nguồn từ MySQL")
     void readsVerifiedCompatibilityFromMysql() {
         flyway.validate();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
+        assertThat(flyway.info().applied()).anySatisfy(migration -> {
+            assertThat(migration.getVersion().getVersion()).isEqualTo("5");
+            assertThat(migration.getState().isApplied()).isTrue();
+        });
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM product_compatibility", Integer.class)).isEqualTo(7);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS

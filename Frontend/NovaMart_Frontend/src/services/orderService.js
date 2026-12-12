@@ -3,6 +3,18 @@ import { useAuthStore } from '../store/useAuthStore'
 
 const attempts = new Map()
 
+export function sePayOptions(signal) {
+  return apiRequest('/payments/sepay/options', { signal })
+}
+
+export function sePayInstructions(orderId, signal) {
+  return apiRequest('/orders/' + orderId + '/sepay', { authenticated: true, signal })
+}
+
+export function retrySePay(orderId) {
+  return apiRequest('/orders/' + orderId + '/sepay/retry', { method: 'POST', authenticated: true })
+}
+
 export function orderItems(items) {
   return items.map(({ id, quantity }) => ({ productId: String(id), quantity }))
 }

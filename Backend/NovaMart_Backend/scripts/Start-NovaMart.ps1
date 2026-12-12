@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 $config = Get-Content -Raw (Join-Path $ProjectRoot '.local/mysql.dpapi.json') | ConvertFrom-Json
 $previousGeminiKey = $env:GEMINI_API_KEY
 $previousGeminiModel = $env:GEMINI_MODEL
+$previousSePaySecret = $env:SEPAY_WEBHOOK_SECRET
 
 if ($TestDbUrl -and (!$Verify -or !$TestDbUser -or
         $TestDbUrl -notmatch '^jdbc:mysql://(?:127\.0\.0\.1|localhost):[0-9]{1,5}/(novamart_test(?:_[a-zA-Z0-9_]+)?)$')) {
@@ -45,6 +46,10 @@ try {
         }
         .\mvnw.cmd -B -ntp verify
     } else {
+        if ($env:SEPAY_TEST_ENABLED -eq 'true' -and !$env:SEPAY_WEBHOOK_SECRET) {
+            $sePayConfig = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot '.local/sepay.dpapi.json') | ConvertFrom-Json
+            $env:SEPAY_WEBHOOK_SECRET = Unprotect-Local $sePayConfig.WebhookSecret
+        }
         $geminiPath = Join-Path $ProjectRoot '.local/gemini.dpapi.json'
         if (Test-Path -LiteralPath $geminiPath -PathType Leaf) {
             $gemini = Get-Content -Raw -LiteralPath $geminiPath | ConvertFrom-Json
@@ -66,6 +71,7 @@ try {
 } finally {
     $env:GEMINI_API_KEY = $previousGeminiKey
     $env:GEMINI_MODEL = $previousGeminiModel
+    $env:SEPAY_WEBHOOK_SECRET = $previousSePaySecret
     Remove-Item Env:NOVAMART_DB_PASSWORD, Env:NOVAMART_JWT_SECRET, Env:NOVAMART_DEMO_ADMIN_PASSWORD, Env:NOVAMART_DEMO_CUSTOMER_PASSWORD, Env:NOVAMART_TEST_MYSQL, Env:NOVAMART_TEST_SCHEMA -ErrorAction SilentlyContinue
     Pop-Location
 }

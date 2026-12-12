@@ -16,7 +16,7 @@ import jakarta.validation.constraints.Size;
 public final class CommerceDtos {
     private CommerceDtos() {}
 
-    public enum PaymentMethod { COD, SIMULATED }
+    public enum PaymentMethod { COD, SIMULATED, SEPAY_TEST }
     public enum OrderStatus { PENDING, CONFIRMED, SHIPPING, COMPLETED, CANCELLED }
     public enum PaymentStatus { PENDING, PAID, FAILED, EXPIRED, REFUNDED }
     public enum SimulationOutcome { SUCCESS, FAILURE }

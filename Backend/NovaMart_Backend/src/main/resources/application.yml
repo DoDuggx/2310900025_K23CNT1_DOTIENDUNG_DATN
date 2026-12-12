@@ -26,6 +26,9 @@ spring:
 novamart:
   frontend-origin: "${NOVAMART_FRONTEND_ORIGIN:http://localhost:5173}"
   jwt-secret: "${NOVAMART_JWT_SECRET}"
+  sepay:
+    enabled: ${SEPAY_TEST_ENABLED:false}
+    webhook-secret: "${SEPAY_WEBHOOK_SECRET:}"
   gemini:
     api-key: "${GEMINI_API_KEY:}"
     model: "${GEMINI_MODEL:gemini-3.5-flash-lite}"

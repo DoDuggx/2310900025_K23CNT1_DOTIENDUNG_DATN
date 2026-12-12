@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Truck } from 'lucide-react'
 import { useCartStore } from '../store/useCartStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { useOrderQuote } from '../hooks/useOrderQuote'
 import { isDemoMode } from '../services/apiClient'
-import { createOrder, orderItems } from '../services/orderService'
+import { createOrder, orderItems, sePayOptions } from '../services/orderService'
 import { formatCurrency } from '../utils/format'
 import { CartTotals } from './CartPage'
 
@@ -18,8 +18,19 @@ export default function CheckoutPage() {
   const [result, setResult] = useState(null)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
+  const [sePayEnabled, setSePayEnabled] = useState(false)
   const active = useRef(false)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (isDemoMode) return
+    const controller = new AbortController()
+    sePayOptions(controller.signal).then(
+      (settings) => { if (!controller.signal.aborted) setSePayEnabled(settings.enabled) },
+      () => {},
+    )
+    return () => controller.abort()
+  }, [])
 
   function update(field, value) {
     setForm((previous) => ({ ...previous, [field]: value }))
@@ -103,6 +114,11 @@ export default function CheckoutPage() {
               <input type="radio" name="payment" checked={form.paymentMethod === 'COD'} onChange={() => update('paymentMethod', 'COD')}/>
               <span className="payment-icon"><Truck/></span><span><strong>Thanh toán khi nhận hàng (COD)</strong></span>
             </label>
+            {sePayEnabled && <label className={form.paymentMethod === 'SEPAY_TEST' ? 'selected' : ''}>
+              <input type="radio" name="payment" checked={form.paymentMethod === 'SEPAY_TEST'} onChange={() => update('paymentMethod', 'SEPAY_TEST')}/>
+              <span className="payment-icon"><CreditCard/></span>
+              <span><strong>Thanh toán chuyển khoản – SePay Test Mode</strong><small>Chỉ dùng tài khoản thử nghiệm.</small></span>
+            </label>}
             {quote?.simulationEnabled && <label className={form.paymentMethod === 'SIMULATED' ? 'selected' : ''}>
               <input type="radio" name="payment" checked={form.paymentMethod === 'SIMULATED'} onChange={() => update('paymentMethod', 'SIMULATED')}/>
               <span className="payment-icon"><CreditCard/></span><span><strong>Thanh toán trực tuyến mô phỏng</strong><small>Chỉ dành cho môi trường thử nghiệm. Không phát sinh giao dịch tiền thật.</small></span>

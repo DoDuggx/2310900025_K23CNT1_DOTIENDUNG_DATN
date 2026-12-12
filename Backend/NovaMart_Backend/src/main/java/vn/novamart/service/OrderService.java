@@ -23,11 +23,13 @@ public class OrderService {
     private final CommerceRepository commerce;
     private final PricingService pricing;
     private final ObjectMapper json;
+    private final SePayService sePay;
 
-    public OrderService(CommerceRepository commerce, PricingService pricing, ObjectMapper json) {
+    public OrderService(CommerceRepository commerce, PricingService pricing, ObjectMapper json, SePayService sePay) {
         this.commerce = commerce;
         this.pricing = pricing;
         this.json = json;
+        this.sePay = sePay;
     }
 
     public OrderDetails create(long userId, String key, OrderInput input) {
@@ -79,6 +81,8 @@ public class OrderService {
         }
         if (input.paymentMethod() == PaymentMethod.COD) {
             commerce.insertPayment(id, "COD", UUID.randomUUID().toString(), quote.total());
+        } else if (input.paymentMethod() == PaymentMethod.SEPAY_TEST) {
+            sePay.createAttempt(id, quote.total());
         }
         return details(id, userId);
     }
@@ -157,6 +161,9 @@ public class OrderService {
             throw ApiException.conflict("status", "Đơn trực tuyến cần thanh toán thành công trước khi xác nhận.");
         }
         if (target == OrderStatus.CANCELLED) {
+            if (payment != null && payment.status() == PaymentStatus.PAID && "SEPAY_TEST".equals(payment.provider())) {
+                throw ApiException.conflict("status", "Đơn SePay đã thanh toán, cần đối soát trước khi hủy.");
+            }
             restoreStock(order.id());
             if (payment != null && payment.status() == PaymentStatus.PENDING) {
                 commerce.paymentStatus(Long.parseLong(payment.id()), PaymentStatus.EXPIRED);

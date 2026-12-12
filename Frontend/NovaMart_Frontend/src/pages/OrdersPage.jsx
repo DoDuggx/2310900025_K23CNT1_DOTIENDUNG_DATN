@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { CheckCircle2, CreditCard } from 'lucide-react'
 import { cancelOrder, getOrder, initiatePayment, listOrders, simulatePayment } from '../services/orderService'
 import { formatCurrency } from '../utils/format'
 import OrderDetails, { OrderStatus, paymentLabels } from '../components/OrderDetails'
+import SePayPanel from '../components/SePayPanel'
 
 export function OrderPagination({ page, onPage }) {
   if (!page || page.totalElements <= page.size) return null
@@ -56,6 +57,10 @@ export function CustomerOrderPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(null)
+  const refreshOrder = useCallback(async (signal) => {
+    const order = await getOrder(id, signal)
+    if (!signal?.aborted) setData(order)
+  }, [id])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -77,6 +82,7 @@ export function CustomerOrderPage() {
 
   const canPay = data.simulationEnabled && data.paymentMethod === 'SIMULATED'
     && data.status === 'PENDING' && ['PENDING', 'FAILED'].includes(data.paymentStatus)
+  const isSePay = data.paymentMethod === 'SEPAY_TEST'
 
   return <div className="container page-wrap">
     <div className="page-title-row"><div>
@@ -85,6 +91,7 @@ export function CustomerOrderPage() {
     </div><Link className="text-link" to="/don-hang">Lịch sử đơn hàng</Link></div>
     <OrderStatus {...data}/>
     {error && <p role="alert" className="form-submit-error">{error}</p>}
+    {isSePay && <SePayPanel key={data.id} order={data} refreshOrder={refreshOrder}/>}
     {data.paymentMethod === 'SIMULATED' && <section className="checkout-section simulation-panel">
       <h3><CreditCard size={20}/> Thanh toán mô phỏng</h3>
       <p>Chỉ sử dụng trong môi trường thử nghiệm. Không phát sinh giao dịch tiền thật.</p>
@@ -100,7 +107,7 @@ export function CustomerOrderPage() {
       })}>{data.paymentStatus === 'FAILED' ? 'Thử lại thanh toán' : 'Mở thanh toán mô phỏng'}</button>}
     </section>}
     <OrderDetails order={data}/>
-    {data.status === 'PENDING' && <div className="order-actions">
+    {data.status === 'PENDING' && !(isSePay && data.paymentStatus === 'PAID') && <div className="order-actions">
       <button className="button button-outline" disabled={busy} onClick={() => {
         if (window.confirm('Hủy đơn hàng này?')) void action(async () => { setData(await cancelOrder(data.id)); setAttempt(null) })
       }}>Hủy đơn</button>
