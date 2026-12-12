@@ -5,6 +5,7 @@ Kết quả cho mã ứng dụng `de25702f4981670550d991febb4fe57af8fb81c2` củ
 | Hạng mục | Kết quả xác minh |
 |---|---|
 | Maven verify | 94 ca, 0 lỗi, 0 thất bại, 0 bỏ qua. MySQL kiểm thử riêng. [Tóm tắt log](evidence/MAVEN_VERIFY.txt) |
+| CUSTOMER và ADMIN | Các bộ tích hợp MySQL đã lưu xác minh phân quyền, catalog, giỏ, báo giá, COD, vòng đời đơn và quản trị. Kết quả Chrome lưu riêng cho luồng CUSTOMER/AI và trạng thái thanh toán CUSTOMER/ADMIN. |
 | Vite 6.4.6 | Build thành công, 1.632 module, CSS `index-_AxKajPc.css`, JS `index-B0-I12fN.js`. Đã đối chiếu artifact còn trên đĩa. |
 | Chrome và Gemini QA | 8/8 ca đã xác minh, gồm đăng ký/đăng nhập/đăng xuất, duy trì ngữ cảnh, tư vấn gaming, so sánh SKU, phụ kiện chính xác, kiểm soát phạm vi và thêm từ thẻ AI vào giỏ MySQL. Nội dung Gemini đã ghi được đối chiếu lại bằng ID catalog. [Kết quả chi tiết](evidence/FINAL_QA_AI_CHROME.json) |
 | Bản chính ngày 13/12/2026 | Shortcut trỏ đúng workspace. Launcher dùng lại MySQL80 3306 / V7, Backend 8080, Frontend 5173 và listener SePay Test Mode. Frontend HTTP 200, 16 sản phẩm, 12 danh mục và API chi tiết phản hồi. Đăng nhập CUSTOMER đọc được giỏ. Google Models API trả HTTP 200 cho `gemini-3.5-flash-lite`. Tái kiểm tra metadata không sinh nội dung. |

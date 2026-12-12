@@ -123,7 +123,7 @@ Khi khách bấm **Thêm vào giỏ**, widget dùng store giỏ chung và gửi 
 
 Lỗi giới hạn upstream có thể kèm `Retry-After` nếu Gemini cung cấp giá trị hợp lệ. Lời đáp ngoài phạm vi hoặc bị chặn là phản hồi nghiệp vụ HTTP 200.
 
-Model bản nghiệm thu là `gemini-3.5-flash-lite`. `ChatWidget` giữ ngữ cảnh trong state React và gửi lại qua request. Endpoint chat đọc catalog và quan hệ tương thích, trả kết quả trực tiếp. Thao tác ghi giỏ đi qua endpoint commerce riêng. [Kiến trúc AI cuối cùng](../../../docs/handover/week7/AI_ARCHITECTURE_FINAL.md).
+Model bản nghiệm thu là `gemini-3.5-flash-lite`. `ChatWidget` giữ ngữ cảnh trong state React và gửi lại qua request. Endpoint chat đọc catalog và quan hệ tương thích, trả kết quả trực tiếp. Thao tác ghi giỏ đi qua endpoint commerce riêng. [Kiến trúc và luồng V7](../../../docs/handover/final/ARCHITECTURE_V7.md).
 
 ## Lỗi HTTP
 
@@ -140,4 +140,4 @@ Model bản nghiệm thu là `gemini-3.5-flash-lite`. `ChatWidget` giữ ngữ c
 
 ## Lưu ý khớp lược đồ Chương 3
 
-MySQL chính có 10 bảng nghiệp vụ sau Flyway V1–V5. `products` lưu thương hiệu, ảnh chính, `gallery` dạng mảng JSON, `specs` dạng đối tượng JSON, giá và tồn kho. `orders` lưu email người nhận, ghi chú, mã voucher, phương thức thanh toán, tổng tiền và cặp trường idempotency. `payments` lưu từng lượt giao dịch. `product_compatibility` có khóa ghép từ hai FK tới `products`, kèm trạng thái, điều kiện và nguồn chứng cứ. [Lược đồ đã xác minh](../../../docs/handover/week7/DATABASE_SCHEMA_FINAL.md) · [Cardinality và chính sách tham chiếu](../../../docs/handover/week7/DATABASE_RELATIONSHIPS.md).
+MySQL chính có 10 bảng nghiệp vụ và một bảng kỹ thuật Flyway. Lịch sử migration gồm V1–V5 và V7. `products` lưu thương hiệu, ảnh, thông số, giá và tồn kho. `orders` lưu phương thức thanh toán với CHECK bổ sung `SEPAY_TEST` và cặp trường idempotency. `payments` lưu mỗi lượt giao dịch với khóa duy nhất `(provider, transaction_ref)` và ID giao dịch SePay nullable, duy nhất khi có giá trị. `product_compatibility` lưu cặp sản phẩm, trạng thái, điều kiện và nguồn chứng cứ. [Danh mục API V7](../../../docs/handover/final/API_INVENTORY_V7.md) · [ERD và ràng buộc](../../../docs/handover/final/ERD_V7.md).
