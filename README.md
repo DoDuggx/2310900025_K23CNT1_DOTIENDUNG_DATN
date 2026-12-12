@@ -2,6 +2,8 @@
 
 Website kinh doanh thiết bị công nghệ tích hợp Nova Assistant bằng Gemini, catalog MySQL và giỏ hàng theo tài khoản. Nhánh trình diễn Tuần 8 hỗ trợ COD và chuyển khoản qua SePay VietQR Test Mode.
 
+Launcher trình diễn là `Start-SePayDemo.ps1`. Dùng `-CheckOnly` để kiểm tra CLI Sandbox và webhook hiện có. Khi chuyển đổi đã được duyệt, launcher dùng Frontend 5173, Backend 8080 và khởi động listener SePay Test Mode. [Kế hoạch chuyển đổi và rollback](docs/handover/week8/SEPAY_CUTOVER.md)
+
 ## Chức năng
 
 - **CUSTOMER** đăng ký, đăng nhập, tìm và lọc sản phẩm, cập nhật giỏ, áp voucher, đặt đơn COD hoặc SePay VietQR Test Mode, theo dõi và hủy đơn khi đủ điều kiện.

@@ -46,6 +46,6 @@ Minh chứng lần nghiệm thu đầu
 - Phát lại qua CLI lúc 20:27:32 trả HTTP 200. MySQL giữ một lượt thanh toán và thời điểm thanh toán ban đầu.
 - Minh chứng giao dịch Sandbox của phiên nghiệm thu đầu được giữ gồm [QR](02-qr-sepay-test.png), [CUSTOMER](03-customer-sepay-paid.png), [ADMIN](04-admin-sepay-paid.png), [giao dịch Test Mode đọc bằng CLI](05-sepay-cli-sandbox-transaction.png), [hai lần giao webhook](06-sepay-cli-delivery.png) và [MySQL PAID](07-mysql-order-paid.png).
 
-Môi trường QA sẵn sàng trình diễn. Việc chuyển shortcut bản chính và áp dụng V7 lên MySQL chính cần được duyệt riêng. Trước khi chuyển, chốt commit, sao lưu schema và dữ liệu MySQL chính, đối chiếu Flyway V5 cùng tính toàn vẹn bản sao, rồi rà lại guard migration và kế hoạch khôi phục. Nếu cần quay lại, dùng launcher và phiên bản AI đang chạy cùng bản sao đã kiểm tra. Cần đối soát các giao dịch phát sinh trong cửa sổ chuyển đổi trước khi khôi phục dữ liệu.
+Môi trường QA sẵn sàng trình diễn. Nhánh chuẩn bị phát hành có launcher SePay chính, đối chiếu V5 → V7 và phương án phục hồi. Việc chuyển shortcut bản chính và áp dụng V7 lên MySQL chính cần được duyệt riêng. [Kế hoạch chuyển đổi và rollback](../../../../../../docs/handover/week8/SEPAY_CUTOVER.md)
 
 [Kiến trúc và luồng thanh toán](SEPAY_ARCHITECTURE.md) · [Ma trận kiểm thử](SEPAY_TEST_RESULTS.md) · [Kiểm kê dung lượng](DISK_REVIEW.md)
