@@ -9,9 +9,10 @@
 | API cũ và webhook không ký | API mở lượt và tự xác nhận cũ trả HTTP 403. Webhook thiếu chữ ký trả HTTP 401. Đơn QA 2 vẫn `PENDING` |
 | Lịch sử | CUSTOMER và ADMIN đọc được các lượt `PAID` và `FAILED` cũ. Hủy đơn mô phỏng đã thanh toán không viết lại các lượt cũ |
 | SePay Sandbox | CLI chuyển webhook tiền vào của đơn QA 2, 2.390.000 VND, Backend trả HTTP 200. MySQL ghi `PAID` và lưu ID giao dịch. CUSTOMER và ADMIN cùng hiển thị đã thanh toán |
+| Nghiệm thu người dùng | Đơn QA 3, 194.970.000 VND, `NOVA906970`. Người dùng thấy CUSTOMER tự chuyển đã thanh toán. SePay CLI xác nhận webhook thành công. Admin và MySQL QA xác nhận đúng một lượt `PAID` |
 | Hồi quy | Maven verify 94/94, Frontend build thành công. Đơn QA 1 giữ nguyên, MySQL chính vẫn Flyway V5 |
 
-[API từ chối thao tác cũ](API_REJECTION_ORDER2.json) · [Webhook CLI](SEPAY_ORDER2_CLI.txt) · [Giao dịch Sandbox](SEPAY_SANDBOX_ORDER2.json) · [MySQL đơn QA 2](MYSQL_ORDER2_PAID.json)
+[API từ chối thao tác cũ](API_REJECTION_ORDER2.json) · [Webhook CLI](SEPAY_ORDER2_CLI.txt) · [Giao dịch Sandbox](SEPAY_SANDBOX_ORDER2.json) · [MySQL đơn QA 2](MYSQL_ORDER2_PAID.json) · [Nghiệm thu người dùng đơn QA 3](SEPAY_USER_ACCEPTANCE_ORDER3.json)
 
 ## SePay Test Mode thực tế tại lần nghiệm thu đầu
 

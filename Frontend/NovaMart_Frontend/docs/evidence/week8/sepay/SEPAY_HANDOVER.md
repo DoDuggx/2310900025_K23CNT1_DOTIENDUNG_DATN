@@ -37,6 +37,8 @@ Ngày 12/12/2026, giờ Việt Nam. Bản QA bảo vệ dùng hai phương thứ
 
 ## Kiểm chứng và bàn giao
 
+- **Nghiệm thu trực tiếp của người dùng ngày 12/12/2026.** Đơn QA **3** gồm **3 ASUS ROG Zephyrus G16**, tổng **194.970.000 VND**, mã `NOVA906970`. Người thử ghi nhận một webhook thành công trong một lần gửi và giao diện CUSTOMER tự chuyển sang đã thanh toán. SePay CLI đối chiếu giao dịch tiền vào thành công lúc 20:53:39. MySQL QA ghi đúng một lượt `PAID` lúc 20:53:40.723208. Admin hiển thị **Đã thanh toán**, trạng thái xử lý đơn là **Chờ xác nhận**. [Ảnh Admin đơn 3](12-admin-order3-user-acceptance.png) · [Đối chiếu SePay, MySQL và Admin](SEPAY_USER_ACCEPTANCE_ORDER3.json)
+
 - Bản Checkout chỉ còn hai phương thức đã được kiểm tra trên Chrome. Đơn QA **2**, **2.390.000 VND**, chuyển từ `PENDING` sang `PAID` sau khi Backend nhận webhook SePay Sandbox qua CLI lúc 20:39:38. CUSTOMER và ADMIN đều hiển thị đã thanh toán. [Checkout hiện hành](08-checkout-two-methods.png) · [QR](09-qr-two-methods.png) · [CUSTOMER](10-customer-order2-paid.png) · [ADMIN](11-admin-order2-paid.png)
 - **Maven verify 94/94**, Frontend build thành công. `SIMULATED` bị từ chối khi tạo đơn mới. Hai route thanh toán mô phỏng cũ bị từ chối. Lịch sử đơn cũ vẫn đọc được, và đơn QA 1 giữ nguyên thời điểm thanh toán. [Ma trận kiểm thử](SEPAY_TEST_RESULTS.md)
 
