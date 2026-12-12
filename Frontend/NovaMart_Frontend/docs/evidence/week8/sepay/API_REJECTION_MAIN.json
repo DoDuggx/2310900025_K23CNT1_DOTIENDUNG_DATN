@@ -1,0 +1,22 @@
+{
+  "mainOrderId": "16",
+  "statusBeforeWebhook": "PENDING",
+  "results": [
+    {
+      "path": "/payments/initiate",
+      "http": 403
+    },
+    {
+      "path": "/payments/19/simulate",
+      "http": 403
+    },
+    {
+      "path": "/payments/19/simulate",
+      "http": 403
+    },
+    {
+      "path": "/payments/sepay/webhook",
+      "http": 401
+    }
+  ]
+}

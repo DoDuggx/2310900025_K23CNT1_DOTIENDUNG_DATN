@@ -32,6 +32,21 @@ class AiProductAdviceServiceTest {
     private final AiProductAdviceService advice = new AiProductAdviceService(catalog, compatibility, gemini, properties);
 
     @Test
+    void bundleWithoutAnAmountCanKeepItsItemsAcrossBudgetRevisions() {
+        String request = "Tư vấn giúp mình một bộ laptop, chuột và bàn phím.";
+        var initial = advice.tryChat(request, List.of(), null).orElseThrow();
+        assertThat(initial.status()).isEqualTo("needs_clarification");
+        assertThat(initial.conversation().reset()).isTrue();
+        when(catalog.find(anyString(), anyList(), anyList(), anyInt()))
+                .thenReturn(new AiCatalogSearch.Selection(List.of(), Set.of(), 54_999_999L));
+        var revised = advice.tryChat("Dưới 55tr", List.of(request, "Tầm 60 củ"), null).orElseThrow();
+        assertThat(revised.status()).isEqualTo("no_matches");
+        assertThat(revised.conversation().reset()).isFalse();
+        verify(catalog).find(endsWith("Dưới 55tr"), eq(List.of()), eq(List.of()), anyInt());
+        verifyNoInteractions(gemini);
+    }
+
+    @Test
     @DisplayName("CMP-01 Hai laptop giữ đúng giá trị gốc, RAM và giá")
     void comparesLaptops() {
         var mac = product("1", "MacBook", "laptop", 49_990_000, 12, Map.of("Bộ nhớ", "24GB Unified Memory", "Bộ xử lý", "Apple M4 Pro"));

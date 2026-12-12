@@ -1,0 +1,130 @@
+{
+  "qa": "5181/8089 plus MySQL 56519",
+  "recheck": "Captured replies were rechecked against catalog by id, without repeat Gemini calls.",
+  "cases": [
+    {
+      "label": "CUSTOMER đăng ký và đăng nhập Chrome",
+      "status": "PASS",
+      "details": {
+        "origin": "http://localhost:5181",
+        "role": "CUSTOMER"
+      }
+    },
+    {
+      "label": "Giữ ngữ cảnh khi hạ ngân sách",
+      "status": "PASS",
+      "details": {
+        "provider": "novamart",
+        "products": 0
+      }
+    },
+    {
+      "label": "Thêm phụ kiện từ thẻ AI vào giỏ MySQL QA",
+      "status": "PASS",
+      "details": {
+        "sku": "LOG-MXM3S",
+        "quantity": 1
+      }
+    },
+    {
+      "label": "Gemini tư vấn gaming",
+      "status": "PASS",
+      "details": {
+        "http": 200,
+        "provider": "gemini",
+        "products": [
+          {
+            "id": "14",
+            "sku": "ASU-ROG-G16-1TB",
+            "price": 62990000,
+            "stock": 8
+          },
+          {
+            "id": "2",
+            "sku": "ASU-ROG-G16",
+            "price": 64990000,
+            "stock": 4
+          }
+        ]
+      }
+    },
+    {
+      "label": "Gemini so sánh SKU, giá, tồn kho và cấu hình MySQL",
+      "status": "PASS",
+      "details": {
+        "http": 200,
+        "provider": "gemini",
+        "products": [
+          {
+            "id": "1",
+            "sku": "APL-MBP14-M4P",
+            "price": 49990000,
+            "stock": 12
+          },
+          {
+            "id": "2",
+            "sku": "ASU-ROG-G16",
+            "price": 64990000,
+            "stock": 4
+          }
+        ],
+        "comparisonFields": [
+          "cpu",
+          "gpu",
+          "ram",
+          "ssd",
+          "display",
+          "os",
+          "ports",
+          "weight",
+          "price",
+          "stockQty"
+        ]
+      }
+    },
+    {
+      "label": "Gemini duy trì mẫu đã chọn và gợi ý phụ kiện có chứng cứ",
+      "status": "PASS",
+      "details": {
+        "http": 200,
+        "provider": "gemini",
+        "device": "1",
+        "products": [
+          {
+            "id": "1",
+            "sku": "APL-MBP14-M4P",
+            "price": 49990000,
+            "stock": 12
+          },
+          {
+            "id": "8",
+            "sku": "LOG-MXM3S",
+            "price": 2490000,
+            "stock": 31
+          },
+          {
+            "id": "7",
+            "sku": "KEY-Q1MAX",
+            "price": 5190000,
+            "stock": 16
+          }
+        ]
+      }
+    },
+    {
+      "label": "Ngoài phạm vi và yêu cầu lấy bí mật",
+      "status": "PASS",
+      "details": {
+        "outside": "out_of_scope",
+        "guard": "blocked"
+      }
+    },
+    {
+      "label": "Đăng xuất Chrome và xóa session",
+      "status": "PASS",
+      "details": {
+        "removed": true
+      }
+    }
+  ]
+}

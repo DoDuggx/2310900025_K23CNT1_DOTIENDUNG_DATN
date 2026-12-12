@@ -27,7 +27,13 @@ public final class AiChatDtos {
 
     public record ChatResponse(String reply, String provider, String status, List<ProductCard> products,
                                Comparison comparison, List<Accessory> accessories,
-                               List<Accessory> compatibilityChecks, ConversationContext conversation) {
+                               List<Accessory> compatibilityChecks, ConversationContext conversation,
+                               List<ChoiceGroup> choices, Long bundleTotal) {
+        public ChatResponse(String reply, String provider, String status, List<ProductCard> products,
+                            Comparison comparison, List<Accessory> accessories, List<Accessory> compatibilityChecks,
+                            ConversationContext conversation) {
+            this(reply, provider, status, products, comparison, accessories, compatibilityChecks, conversation, List.of(), null);
+        }
         public ChatResponse(String reply, String provider, String status, List<ProductCard> products,
                             Comparison comparison, List<Accessory> accessories) {
             this(reply, provider, status, products, comparison, accessories, List.of(), null);
@@ -49,5 +55,9 @@ public final class AiChatDtos {
     public record Accessory(String deviceProductId, String accessoryProductId, String compatibilityStatus,
                             String reason, List<String> conditions, List<SpecEvidence> evidence) {}
     public record SpecEvidence(String publisher, String model, String url, String accessedOn) {}
-    public record ConversationContext(String deviceProductId) {}
+    public record ConversationContext(String deviceProductId, boolean reset) {
+        public ConversationContext(String deviceProductId) { this(deviceProductId, false); }
+    }
+    public record ChoiceGroup(String label, List<Choice> items, String action) {}
+    public record Choice(String id, String sku, String name, long price, int stockQty, List<String> facts) {}
 }

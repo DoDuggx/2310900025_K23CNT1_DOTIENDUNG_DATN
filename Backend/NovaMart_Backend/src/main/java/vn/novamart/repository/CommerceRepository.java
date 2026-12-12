@@ -38,6 +38,8 @@ public class CommerceRepository {
     public record ProductRow(long id, String name, String sku, long price, int stockQty, boolean active) {}
     public record ExistingOrder(long id, String requestHash) {}
     public record LockedOrder(long id, long userId, OrderStatus status, String method, long total) {}
+    public record SePayAttempt(long id, long orderId, String code, long amount,
+                               PaymentStatus status, Instant createdAt, Long transactionId) {}
 
     public void lockAccount(long userId) {
         sql.sql("select id from users where id=? and enabled=true for update").param(userId).query(Long.class)
@@ -137,7 +139,7 @@ public class CommerceRepository {
             ) as payment_status from orders o
             """;
 
-    public OrderDetails details(long id, Long owner, boolean simulationEnabled) {
+    public OrderDetails details(long id, Long owner) {
         return sql.sql(WITH_PAYMENT + " where o.id=:id and (:owner is null or o.user_id=:owner)")
                 .param("id", id).param("owner", owner).query((rs, row) -> new OrderDetails(
                         rs.getString("id"), rs.getString("order_code"), OrderStatus.valueOf(rs.getString("status")),
@@ -145,7 +147,7 @@ public class CommerceRepository {
                         rs.getLong("discount_amount"), rs.getLong("shipping_fee"), rs.getLong("total_amount"),
                         rs.getString("voucher_code"), instant(rs, "created_at"), rs.getString("recipient_name"),
                         rs.getString("recipient_phone"), rs.getString("recipient_email"), rs.getString("shipping_address"),
-                        rs.getString("note"), orderLines(id), payments(id), simulationEnabled))
+                        rs.getString("note"), orderLines(id), payments(id)))
                 .optional().orElseThrow(CommerceRepository::orderNotFound);
     }
 
@@ -187,10 +189,32 @@ public class CommerceRepository {
                 .param(orderId).query(PAYMENT).list();
     }
 
-    public long paymentOrderId(long paymentId) {
-        return sql.sql("select order_id from payments where id=?").param(paymentId).query(Long.class).optional()
-                .orElseThrow(() -> ApiException.notFound("Không tìm thấy giao dịch."));
+    private static final String SEPAY_ATTEMPTS = """
+            select id, order_id, transaction_ref, amount, status, created_at, sepay_transaction_id
+            from payments where provider='SEPAY_TEST' and
+            """;
+
+    public SePayAttempt latestSePay(long orderId) {
+        return sql.sql(SEPAY_ATTEMPTS + "order_id=? order by id desc limit 1")
+                .param(orderId).query(SEPAY_ATTEMPT).optional().orElse(null);
     }
+
+    public SePayAttempt sePayByCode(String code) {
+        return sql.sql(SEPAY_ATTEMPTS + "transaction_ref=?")
+                .param(code).query(SEPAY_ATTEMPT).optional().orElse(null);
+    }
+
+    public void confirmSePay(long paymentId, long transactionId) {
+        sql.sql("""
+                update payments set status='PAID', sepay_transaction_id=?, paid_at=current_timestamp(6)
+                where id=? and provider='SEPAY_TEST' and status='PENDING'
+                """).params(transactionId, paymentId).update();
+    }
+
+    private static final RowMapper<SePayAttempt> SEPAY_ATTEMPT = (rs, row) -> new SePayAttempt(
+            rs.getLong("id"), rs.getLong("order_id"), rs.getString("transaction_ref"),
+            rs.getLong("amount"), PaymentStatus.valueOf(rs.getString("status")), instant(rs, "created_at"),
+            rs.getObject("sepay_transaction_id", Long.class));
 
     public void paymentStatus(long paymentId, PaymentStatus status) {
         sql.sql("""

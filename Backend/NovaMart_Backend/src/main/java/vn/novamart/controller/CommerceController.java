@@ -65,15 +65,5 @@ public class CommerceController {
     @PostMapping("/orders/{id}/cancel")
     OrderDetails cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable @Positive long id) { return orders.cancel(id, user(jwt)); }
 
-    @PostMapping("/payments/initiate")
-    Payment start(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PaymentStart input) {
-        return orders.startPayment(input.orderId(), user(jwt));
-    }
-
-    @PostMapping("/payments/{id}/simulate")
-    OrderDetails simulate(@AuthenticationPrincipal Jwt jwt, @PathVariable @Positive long id, @Valid @RequestBody Simulation input) {
-        return orders.simulate(id, user(jwt), input.outcome());
-    }
-
     private long user(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 }

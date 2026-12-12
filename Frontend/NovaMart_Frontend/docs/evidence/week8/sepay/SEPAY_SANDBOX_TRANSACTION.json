@@ -1,0 +1,10 @@
+﻿{
+    "Source":  "SePay CLI transaction get --env sandbox",
+    "Bank":  "MBBank",
+    "Account":  "0000000001",
+    "Type":  "in",
+    "AmountInVnd":  2390000,
+    "Timestamp":  "2026-12-12 20:26:13",
+    "Code":  "NOVA542880",
+    "WebhookSuccess":  1
+}

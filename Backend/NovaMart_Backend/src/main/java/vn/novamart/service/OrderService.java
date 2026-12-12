@@ -23,11 +23,13 @@ public class OrderService {
     private final CommerceRepository commerce;
     private final PricingService pricing;
     private final ObjectMapper json;
+    private final SePayService sePay;
 
-    public OrderService(CommerceRepository commerce, PricingService pricing, ObjectMapper json) {
+    public OrderService(CommerceRepository commerce, PricingService pricing, ObjectMapper json, SePayService sePay) {
         this.commerce = commerce;
         this.pricing = pricing;
         this.json = json;
+        this.sePay = sePay;
     }
 
     public OrderDetails create(long userId, String key, OrderInput input) {
@@ -59,8 +61,6 @@ public class OrderService {
             }
             return details(existing.id(), userId);
         }
-        if (input.paymentMethod() == PaymentMethod.SIMULATED) requireSimulation();
-
         var quote = pricing.quote(quantities, commerce.products(quantities.keySet(), true), voucher);
         order.put("user_id", userId);
         order.put("order_code", "NM-" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT));
@@ -79,13 +79,15 @@ public class OrderService {
         }
         if (input.paymentMethod() == PaymentMethod.COD) {
             commerce.insertPayment(id, "COD", UUID.randomUUID().toString(), quote.total());
+        } else if (input.paymentMethod() == PaymentMethod.SEPAY_TEST) {
+            sePay.createAttempt(id, quote.total());
         }
         return details(id, userId);
     }
 
     @Transactional(readOnly = true)
     public OrderDetails details(long id, Long owner) {
-        return commerce.details(id, owner, pricing.simulationEnabled());
+        return commerce.details(id, owner);
     }
 
     @Transactional(readOnly = true)
@@ -111,37 +113,6 @@ public class OrderService {
         return transition(commerce.lockOrder(id), target, null);
     }
 
-    public Payment startPayment(long orderId, long owner) {
-        requireSimulation();
-        var order = owned(orderId, owner);
-        var latest = latestPayment(order.id());
-        if (!"SIMULATED".equals(order.method()) || order.status() != OrderStatus.PENDING) {
-            throw ApiException.conflict("paymentMethod", "Đơn này không còn chờ thanh toán mô phỏng.");
-        }
-        if (latest != null && (latest.status() == PaymentStatus.PENDING || latest.status() == PaymentStatus.PAID)) {
-            return latest;
-        }
-        commerce.insertPayment(orderId, "SIMULATED", UUID.randomUUID().toString(), order.total());
-        return latestPayment(orderId);
-    }
-
-    public OrderDetails simulate(long paymentId, long owner, SimulationOutcome outcome) {
-        requireSimulation();
-        var order = owned(commerce.paymentOrderId(paymentId), owner);
-        var payment = commerce.payments(order.id()).stream().filter(row -> row.id().equals(Long.toString(paymentId)))
-                .findFirst().orElseThrow(() -> ApiException.notFound("Không tìm thấy giao dịch."));
-        if (!"SIMULATED".equals(payment.provider())) {
-            throw ApiException.conflict("paymentMethod", "Giao dịch này không hỗ trợ mô phỏng.");
-        }
-        PaymentStatus target = outcome == SimulationOutcome.SUCCESS ? PaymentStatus.PAID : PaymentStatus.FAILED;
-        if (payment.status() == target) return details(order.id(), owner);
-        if (payment.status() != PaymentStatus.PENDING || order.status() != OrderStatus.PENDING) {
-            throw ApiException.conflict("status", "Giao dịch đã có kết quả hoặc đơn đã được xử lý.");
-        }
-        commerce.paymentStatus(paymentId, target);
-        return details(order.id(), owner);
-    }
-
     private OrderDetails transition(LockedOrder order, OrderStatus target, Long owner) {
         if (order.status() == target) return details(order.id(), owner);
         boolean allowed = switch (order.status()) {
@@ -157,11 +128,12 @@ public class OrderService {
             throw ApiException.conflict("status", "Đơn trực tuyến cần thanh toán thành công trước khi xác nhận.");
         }
         if (target == OrderStatus.CANCELLED) {
+            if (payment != null && payment.status() == PaymentStatus.PAID && "SEPAY_TEST".equals(payment.provider())) {
+                throw ApiException.conflict("status", "Đơn SePay đã thanh toán, cần đối soát trước khi hủy.");
+            }
             restoreStock(order.id());
             if (payment != null && payment.status() == PaymentStatus.PENDING) {
                 commerce.paymentStatus(Long.parseLong(payment.id()), PaymentStatus.EXPIRED);
-            } else if (payment != null && payment.status() == PaymentStatus.PAID && "SIMULATED".equals(payment.provider())) {
-                commerce.paymentStatus(Long.parseLong(payment.id()), PaymentStatus.REFUNDED);
             }
         }
         if (target == OrderStatus.COMPLETED && "COD".equals(order.method()) && payment != null) {
@@ -192,10 +164,6 @@ public class OrderService {
         var order = commerce.lockOrder(id);
         if (order.userId() != owner) throw CommerceRepository.orderNotFound();
         return order;
-    }
-
-    private void requireSimulation() {
-        if (!pricing.simulationEnabled()) throw ApiException.notFound("Thanh toán mô phỏng chỉ khả dụng trong profile dev.");
     }
 
     private String requestHash(Object payload) {

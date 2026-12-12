@@ -1,0 +1,50 @@
+{
+  "case": "user acceptance through Chrome on localhost:5181",
+  "date": "2026-12-12",
+  "zone": "Asia/Ho_Chi_Minh",
+  "userObserved": {
+    "webhookDeliveriesSuccessful": 1,
+    "webhookDeliveriesReported": 1,
+    "customerAutoUpdatedToPaid": true
+  },
+  "providerCli": {
+    "qaOrderId": 3,
+    "source": "SePay CLI transaction list --env sandbox",
+    "code": "NOVA906970",
+    "amountVnd": 194970000,
+    "account": "0000000001",
+    "direction": "in",
+    "localTransactionTime": "2026-12-12 20:53:39",
+    "webhookSuccess": 1
+  },
+  "qaMySql": {
+    "flyway": 7,
+    "product": "ASUS ROG Zephyrus G16",
+    "quantity": 3,
+    "qaOrderId": 3,
+    "paymentVnd": 194970000,
+    "orderStatus": "PENDING",
+    "paidAtLocal": "2026-12-12 20:53:40.723208",
+    "paymentCode": "NOVA906970",
+    "attemptCount": 1,
+    "unitPriceVnd": 64990000,
+    "orderTotalVnd": 194970000,
+    "paymentMethod": "SEPAY_TEST",
+    "paymentStatus": "PAID",
+    "providerTransactionStored": true
+  },
+  "qaAdmin": {
+    "orderId": 3,
+    "method": "SEPAY_TEST",
+    "orderStatus": "PENDING",
+    "amountVnd": 194970000,
+    "product": "ASUS ROG Zephyrus G16",
+    "quantity": 3,
+    "paymentStatus": "PAID",
+    "attempts": [
+      "PAID"
+    ],
+    "shot": true
+  },
+  "verificationMode": "read-only after the user's Sandbox transaction"
+}

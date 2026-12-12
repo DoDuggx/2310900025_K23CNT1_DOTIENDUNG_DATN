@@ -43,7 +43,30 @@ class AiCatalogSearchTest {
     void recognizesGroupedAndDecimalVietnameseBudgets() {
         assertThat(AiCatalogSearch.budget("toi da 20.000.000 dong")).isEqualTo(20_000_000L);
         assertThat(AiCatalogSearch.budget("duoi 20,5 trieu")).isEqualTo(20_499_999L);
+        assertThat(AiCatalogSearch.budget("tam 40 cu")).isEqualTo(40_000_000L);
+        assertThat(AiCatalogSearch.budget("toi da 40tr")).isEqualTo(40_000_000L);
+        assertThat(AiCatalogSearch.approximate("khoang 40 cu")).isTrue();
+        assertThat(AiCatalogSearch.approximate("toi da 40 cu")).isFalse();
         assertThat(AiCatalogSearch.budget("macbook pro 14 m4 pro")).isNull();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void recommendationsStayInTheRequestedGroupAndInStock() {
+        var phone = product(21, "phone", "Điện thoại A21", "TEL-A21", "Acme", 18_000_000, 9, true);
+        var mouse = product(22, "mouse", "Chuột M22", "ACC-M22", "Acme", 2_000_000, 1, true);
+        var keyboard = product(23, "accessory", "Bàn phím K23", "ACC-K23", "Acme", 2_000_000, 1, true);
+        var laptop = product(24, "laptop", "Laptop A24", "LAP-A24", "Acme", 39_000_000, 1, true);
+        when(repository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(phone, mouse, keyboard, laptop)));
+        assertThat(search.find("Mua điện thoại cho mẹ, ưu tiên chụp ảnh", List.of(), List.of(), 8)
+                .products()).extracting(ProductResponse::id).containsExactly("21");
+        assertThat(search.find("Có chuột máy tính tầm 3 củ không?", List.of(), List.of(), 8)
+                .products()).extracting(ProductResponse::id).containsExactly("22");
+        assertThat(search.find("Mới vào đại học ngành CNTT tầm 40 củ", List.of(), List.of(), 8)
+                .products()).extracting(ProductResponse::id).containsExactly("24");
+        assertThat(search.find("Laptop 10tr", List.of(), List.of(), 8).products()).isEmpty();
+        assertThat(search.find("Laptop gaming tầm 50 củ", List.of(), List.of(), 8).products()).isEmpty();
     }
 
     @Test

@@ -1,0 +1,62 @@
+﻿{
+    "SourceClone":  "novamart_cutover_v5_20261212210936",
+    "MainPort":  3306,
+    "Migrations":  "1,2,3,4,5,7",
+    "Comparison":  [
+                       {
+                           "Table":  "ai_consultations",
+                           "Rows":  0,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "cart_items",
+                           "Rows":  1,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "carts",
+                           "Rows":  1,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "categories",
+                           "Rows":  12,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "flyway_schema_history",
+                           "Rows":  5,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "order_items",
+                           "Rows":  17,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "orders",
+                           "Rows":  15,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "payments",
+                           "Rows":  18,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "product_compatibility",
+                           "Rows":  7,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "products",
+                           "Rows":  47,
+                           "EveryExistingValueMatches":  true
+                       },
+                       {
+                           "Table":  "users",
+                           "Rows":  22,
+                           "EveryExistingValueMatches":  true
+                       }
+                   ]
+}

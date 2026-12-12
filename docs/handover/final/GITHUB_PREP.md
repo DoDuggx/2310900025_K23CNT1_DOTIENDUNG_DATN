@@ -1,0 +1,6 @@
+# Chốt GitHub an toàn
+
+- Repository [NovaMart trên GitHub](https://github.com/DoDuggx/2310900025_K23CNT1_DOTIENDUNG_DATN). `origin/main` được đối chiếu ở `af90c7af230a3a4146ea8a71c77e4f5337ae24e8`. Đây là tổ tiên của nhánh phát hành SePay. Tại checkpoint `de25702`, main thiếu 7 commit của nhánh phát hành, không có commit lệch về phía main.
+- Giữ nhánh tuần 7 `release/novamart-week7`, nhánh AI `feature/week8-ai-conversation` (`b04f6f5`), điểm QA `feature/week8-sepay-sandbox` (`0e24fed`), nhánh `feature/week8-vnpay-sandbox` (`a9b1a3b`) và checkpoint bản chính `de25702`. Nhánh release `release/novamart-sepay-defense` là ứng viên.
+- Khi có phê duyệt, đối chiếu lại SHA thật của `origin/main`, SHA nhánh release và diff. Push nhánh release lên cùng repository, mở pull request vào `main`, sau đó kiểm tra CI, migration và nội dung công khai trên SHA đã duyệt. Sau xác nhận hợp nhất, dùng merge commit thường và giữ nhánh phát hành. Đối chiếu SHA và CI của `main` sau merge.
+- Giữ cấu hình secret, `.local`, DPAPI, token CLI và backup ngoài Git. Minh chứng công khai dùng tóm tắt và ảnh đã chọn. Scan lịch sử kiểm tra văn bản và đường dẫn. Minh chứng hình ảnh cần kiểm tra nội dung riêng. [Kết quả lịch sử ở checkpoint](evidence/HISTORY_SECURITY.json)

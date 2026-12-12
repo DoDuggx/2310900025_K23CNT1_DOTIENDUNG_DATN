@@ -9,7 +9,11 @@ export const paymentLabels = {
   PENDING: 'Chờ thanh toán', PAID: 'Đã thanh toán', FAILED: 'Thanh toán thất bại',
   EXPIRED: 'Đã đóng thanh toán', REFUNDED: 'Đã hoàn tiền mô phỏng',
 }
-export const methodLabels = { COD: 'Thanh toán khi nhận hàng', SIMULATED: 'Thanh toán trực tuyến mô phỏng' }
+export const methodLabels = {
+  COD: 'Thanh toán khi nhận hàng',
+  SIMULATED: 'Thanh toán trực tuyến mô phỏng (lịch sử)',
+  SEPAY_TEST: 'Chuyển khoản qua SePay (VietQR – Test Mode)',
+}
 
 export function OrderStatus({ status, paymentStatus }) {
   return <div className="order-status-pair">

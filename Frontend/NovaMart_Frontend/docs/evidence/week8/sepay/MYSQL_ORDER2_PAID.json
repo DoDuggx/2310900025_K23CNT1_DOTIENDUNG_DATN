@@ -1,0 +1,10 @@
+﻿{
+    "method":  "SEPAY_TEST",
+    "status":  "PAID",
+    "orderId":  2,
+    "product":  "Logitech MX Master 3S – Graphite",
+    "amountVnd":  2390000,
+    "paidAtLocal":  "2026-12-12 20:39:38.237429",
+    "attemptCount":  1,
+    "providerTransactionStored":  true
+}

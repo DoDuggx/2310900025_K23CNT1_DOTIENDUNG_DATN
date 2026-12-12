@@ -1,8 +1,17 @@
 package vn.novamart.exception;
 
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class AiException extends RuntimeException {
+    private static final Logger LOG = LoggerFactory.getLogger(AiException.class);
+
+    public static AiException invalidResponse(String stage) {
+        LOG.warn("Nova Assistant rejected a response at stage={}", stage);
+        return new AiException(Reason.INVALID_RESPONSE);
+    }
+
     public enum Reason {
         INVALID_REQUEST(HttpStatus.BAD_REQUEST, "Dữ liệu gửi cho Nova chưa hợp lệ."),
         RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Nova đang nhận nhiều yêu cầu. Bạn hãy thử lại sau."),
